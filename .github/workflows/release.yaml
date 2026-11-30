@@ -3,18 +3,18 @@ name: Release
 # Push a semver tag to release, e.g.:
 #   git tag v1.2.3 && git push origin v1.2.3
 #
-# The image goes to reg.cadoles.com/cadoles/hydra-dispatcher-go, with its
-# CycloneDX SBOM attested and both signed by the key pair of the dispatcher
-# (Q90); the release of GitHub gets the changelog and the SBOM. Secrets of
-# the repository, which the owner creates:
-#   REGISTRY_USERNAME, REGISTRY_PASSWORD  a robot account of the project cadoles
-#                                         of reg.cadoles.com
+# The image goes to ghcr.io/cadoles/hydra-dispatcher-go, with its CycloneDX
+# SBOM attested and both signed by the key pair of the dispatcher (Q90); the
+# release of GitHub gets the changelog and the SBOM. The workflow pushes the
+# image and creates the release with its own token (packages: write,
+# contents: write): the package is linked to this repository on its first
+# push. Secrets of the repository, which the owner creates:
 #   COSIGN_PRIVATE_KEY, COSIGN_PASSWORD   the private key of the pair, as
 #                                         cosign generate-key-pair writes it,
 #                                         and its password; the public key is
 #                                         cosign.pub, at the root of the
 #                                         repository
-# The release itself is created with the token of the workflow.
+# Releases up to 1.2.4 went to reg.cadoles.com/cadoles/hydra-dispatcher-go.
 #
 # Actions and images are pinned by digest, bumped by Renovate (renovate.json).
 on:
@@ -23,7 +23,7 @@ on:
       - "v*"
 
 env:
-  IMAGE: reg.cadoles.com/cadoles/hydra-dispatcher-go
+  IMAGE: ghcr.io/cadoles/hydra-dispatcher-go
   SBOM: hydra-dispatcher-go.cdx.json
 
 permissions:
@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # the release and its SBOM
+      packages: write # the image, its signature and its attestation on ghcr.io
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -82,12 +83,12 @@ jobs:
         with:
           driver-opts: image=moby/buildkit:v0.23.2@sha256:ddd1ca44b21eda906e81ab14a3d467fa6c39cd73b9a39df1196210edcb8db59e
 
-      - name: Log in to reg.cadoles.com
+      - name: Log in to ghcr.io
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
-          registry: reg.cadoles.com
-          username: ${{ secrets.REGISTRY_USERNAME }}
-          password: ${{ secrets.REGISTRY_PASSWORD }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
 
       - name: Compute image tags
         id: meta
@@ -126,13 +127,13 @@ jobs:
 
       # Signed by the key pair alone, in the format of cosign 2: the signature and
       # the attestation under the tags sha256-<digest>.sig and .att of the
-      # repository. The bundle of cosign 3, its default, goes by the referrers
-      # API of OCI 1.1, which Harbor of reg.cadoles.com refuses
-      # ("UNAUTHORIZED: un-recognized request"), without the fallback a 404 would
-      # give. Without a signing config nor a transparency log, nothing goes to
-      # the public services of Sigstore, and a verification ignores the log
-      # (--insecure-ignore-tlog), the key being what proves. The digest is
-      # signed, never a tag.
+      # repository. The format was chosen for reg.cadoles.com, whose Harbor
+      # refused the referrers API of OCI 1.1 that the bundle of cosign 3, its
+      # default, goes by; ghcr.io has no referrers API either (404). Kept, so
+      # that every release verifies the same way. Without a signing config nor
+      # a transparency log, nothing goes to the public services of Sigstore,
+      # and a verification ignores the log (--insecure-ignore-tlog), the key
+      # being what proves. The digest is signed, never a tag.
       - name: Sign the image, attest its SBOM
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}

@@ -86,7 +86,7 @@ HYDRA_DEV_THEME=../mon-theme HYDRA_DEV_LOCALES=fr,en make up-go
 Dans une image dérivée :
 
 ```dockerfile
-FROM reg.cadoles.com/cadoles/hydra-dispatcher-go:<version>
+FROM ghcr.io/cadoles/hydra-dispatcher-go:<version>
 COPY mon-theme /etc/dispatcher/theme
 ENV DISPATCHER_UI_THEME_DIR=/etc/dispatcher/theme
 ```
@@ -199,5 +199,5 @@ Contraste AA, focus visible sur chaque contrôle, un libellé pour chaque contr�
 Une exception : un nouveau texte des pages est un ajout, mais un thème qui apporte une locale entière doit le traduire, et le contrôle refuse ce thème au démarrage tant qu'il ne l'a pas fait. Avant de monter de version, passez `theme check` avec la nouvelle image :
 
 ```sh
-docker run --rm -v "$PWD/mon-theme:/theme:ro" reg.cadoles.com/cadoles/hydra-dispatcher-go:<nouvelle version> theme check /theme
+docker run --rm -v "$PWD/mon-theme:/theme:ro" ghcr.io/cadoles/hydra-dispatcher-go:<nouvelle version> theme check /theme
 ```

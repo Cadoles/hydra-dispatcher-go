@@ -42,7 +42,7 @@ HYDRA_DEV_THEME=../hydra-dispatcher-go/examples/theme-demo HYDRA_DEV_LOCALES=fr,
 In an image of its own (the sources of the build stay unread at the root):
 
 ```dockerfile
-FROM reg.cadoles.com/cadoles/hydra-dispatcher-go:<version>
+FROM ghcr.io/cadoles/hydra-dispatcher-go:<version>
 COPY examples/theme-demo /etc/dispatcher/theme
 ENV DISPATCHER_UI_THEME_DIR=/etc/dispatcher/theme
 ```
