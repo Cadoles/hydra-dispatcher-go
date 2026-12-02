@@ -175,7 +175,8 @@ func boolValues(fs *flag.FlagSet, args []string) error {
 	return nil
 }
 
-// healthcheck lets a distroless image (no shell, no curl) run a HEALTHCHECK.
+// healthcheck lets an image without curl run a HEALTHCHECK: distroless up to
+// 1.2, Alpine without OpenSSL since, whose busybox wget has no HTTPS.
 // It probes the server.listen serve uses, as probeURL finds it. A file given
 // to serve by -config alone needs -url, which serve warns of.
 func healthcheck(ctx context.Context, args []string) error {

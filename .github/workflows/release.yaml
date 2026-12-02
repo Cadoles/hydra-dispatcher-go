@@ -53,7 +53,7 @@ jobs:
             command -v "$tool" >/dev/null || { echo "$tool is missing on the runner"; exit 1; }
           done
 
-      # cosign itself, pinned by its checksums as the Dockerfile pins tini, and
+      # cosign itself, pinned by its checksums as the test workflow pins Trivy, and
       # before the build: a cosign that fails to install stops the release
       # here, not after the image was pushed. The sums are those of
       # cosign_checksums.txt of the release; a new version brings them by hand
@@ -114,8 +114,7 @@ jobs:
           outputs: type=image,push-by-digest=true,name-canonical=true,push=true
 
       # The SBOM of the image pushed, read from the registry: the Go modules of
-      # the binary and the packages of distroless. tini, a static binary without
-      # metadata, is not in it: its version and checksum are in the Dockerfile.
+      # the binary and the packages of Alpine, tini and jq among them.
       - name: SBOM
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:

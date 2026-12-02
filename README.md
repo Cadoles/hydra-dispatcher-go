@@ -194,7 +194,11 @@ webhook called before the login accept (the final one, or a skip's) and before
 the consent accept. Empty, none. Three forms, those of the Symfony dispatcher:
 an `http(s)://` URL; a `file://` URL, the program run without arguments; or,
 without a scheme, a command line split on spaces (double quotes hold spaces),
-run without a shell.
+run without a shell. The image has a shell (busybox, on Alpine) and jq, as the
+Symfony image had: a script that starts with `#!/bin/sh` runs, and so does jq
+alone with a filter of its own (`jq -c -f /etc/dispatcher/webhooks/login.jq`).
+The image has no package manager: another tool is copied into an image built
+from this one (`COPY --from=`), a static binary or with its libraries.
 
 **They must be idempotent.** A skip calls them again on what the remember cookie
 keeps, which already went through them: a webhook that adds a group or a prefix
@@ -352,12 +356,15 @@ whose public key is `cosign.pub`). Without `cosign.pub`, it stops before buildin
 Dependencies follow `renovate.json`: minor and patch updates grouped each week and
 merged once the CI passes, a pull request of its own for a major, `ory/hydra-client-go`
 and BuildKit; actions and images pinned by digest. The scheduled run is the platform's.
-`tini` (Dockerfile) is updated by hand, its checksums with it; so are cosign and Trivy
-of the workflows, which Renovate names in a pull request of their own.
+The packages of the image (Alpine's, `tini` and `jq` among them) come with the digest of
+its base, and `apk upgrade` takes the fixes Alpine published since, at each build; apk
+and OpenSSL are removed after, the image flattened into one layer. cosign
+and Trivy of the workflows are updated by hand, their checksums with them; Renovate names
+them in a pull request of their own.
 
 Besides govulncheck, which reads the database of Go and knows whether the code calls a
 vulnerability, the CI scans the image built with Trivy, the scanner that Harbor of
-reg.cadoles.com ran on the published images: a vulnerability with a fix, MEDIUM and above, of a Go module or a package of distroless,
+reg.cadoles.com ran on the published images: a vulnerability with a fix, MEDIUM and above, of a Go module or a package of Alpine,
 fails it. The advisories of GitHub may reach Trivy before the database of Go (the CVEs
 of go-jose at 1.0.0).
 

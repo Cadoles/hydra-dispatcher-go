@@ -207,7 +207,8 @@ func serve(ctx context.Context, args []string) error {
 
 // drain answers the first SIGTERM (ctx done): /ready says 503 for delay, the requests
 // still served, while an orchestrator stops routing to the instance, then the servers
-// stop (Q82). Distroless has no sleep for a preStop hook: the delay is here. A
+// stop (Q82). The image up to 1.2, distroless, had no sleep for a preStop hook: the
+// delay is here. A
 // server that stops on its own ends it at once.
 func drain(ctx, stopping context.Context, stopServers func(), draining *atomic.Bool, delay time.Duration) {
 	select {

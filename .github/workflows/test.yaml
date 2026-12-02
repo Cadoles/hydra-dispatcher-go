@@ -105,7 +105,7 @@ jobs:
       # ran on the published images: govulncheck reads the database of Go
       # alone, which may lag behind the advisories of GitHub (go-jose, at the
       # release 1.0.0). Fails on a vulnerability with a fix,
-      # MEDIUM and above, of a Go module or a package of distroless. The
+      # MEDIUM and above, of a Go module or a package of Alpine. The
       # entries of the database of Go have no severity in Trivy (UNKNOWN):
       # govulncheck keeps them, knowing whether the code calls them
       # (GO-2026-5932, x/crypto's openpgp, not imported).

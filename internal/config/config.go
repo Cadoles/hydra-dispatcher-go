@@ -55,8 +55,8 @@ type Server struct {
 	ReplicasHint int `yaml:"replicas_hint"`
 	// DrainDelay is how long, after SIGTERM, /ready answers 503 while the
 	// requests are still served, before the shutdown: an orchestrator still
-	// routes to the instance for a few seconds (Q82). Distroless has no sleep
-	// for a preStop hook.
+	// routes to the instance for a few seconds (Q82). The image up to 1.2,
+	// distroless, had no sleep for a preStop hook; the delay needs none.
 	DrainDelay Duration `yaml:"drain_delay"`
 }
 

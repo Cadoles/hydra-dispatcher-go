@@ -245,7 +245,7 @@ Sous `dispatcher:`. `bootstrap` l'écrit en base :
 | `challenge_ttl` | `1h` | la durée d'une connexion en cours |
 | `remember`, `login_remember_for` (ou `session_ttl`) | vrai, `24h` | la session que Hydra garde après une connexion |
 | `consent_remember_for` | un mois | la mémoire d'un consentement chez Hydra |
-| `login_accept_webhook_url`, `consent_accept_webhook_url` | | les webhooks ; une URL, ou un programme local |
+| `login_accept_webhook_url`, `consent_accept_webhook_url` | | les webhooks ; une URL, ou un programme local : un script shell ou jq, présents dans l'image (README, « Webhooks ») |
 | `supported_locales`, `default_locale`, `fallback_locale` | `[fr, en]`, `fr`, `en` | les langues des pages |
 | `skip_scopes` | `equal` | les scopes qu'un client demande, comparés à ceux de la connexion gardée pour réutiliser la session (`skip`) : `equal`, les mêmes ; `subset`, une partie d'entre eux ; `any`, quels qu'ils soient, comme le dispatcher Symfony. La session réutilisée sert les claims de la connexion gardée, réduits aux scopes demandés avec `consent.claims_filter: strict`. Avec des apps qui filtrent leurs claims par scopes, `subset` sous `strict` est le choix sûr : sous `any`, un client qui demande plus de scopes que la connexion gardée ne reçoit que les claims qu'elle a, tant que le cookie vit. `any` convient à des apps qui rendent tous leurs claims quels que soient les scopes, comme hydra-sql avec `FILTER_CLAIMS_BY_SCOPE=false`, ou hydra-oidc |
 | `acr_values_mode` | `prefer` | ce que font des `acr_values` qu'aucun flow ne déclare : `prefer`, tous les flows restent offerts ; `require`, le login est rejeté. Le préfixe du flow préféré n'en fait pas partie |

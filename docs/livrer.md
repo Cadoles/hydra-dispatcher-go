@@ -4,7 +4,7 @@ Ce document s'adresse à qui déploie le dispatcher : il dit quoi déployer, ce 
 
 ## Ce qu'on déploie
 
-**Une image**, `ghcr.io/cadoles/hydra-dispatcher-go`, publiée par version (`x.y.z`, et `x.y`, `latest`) ; jusqu'à 1.2.4, elle l'était sur `reg.cadoles.com/cadoles/hydra-dispatcher-go`. Elle contient le binaire `hydra-dispatcher`, sans shell (distroless, utilisateur non root) ; elle écoute sur le port 8080 et se sonde elle-même (`HEALTHCHECK`). Épinglez-la par son digest, et vérifiez sa signature avec la clé publique du dépôt, `cosign.pub` :
+**Une image**, `ghcr.io/cadoles/hydra-dispatcher-go`, publiée par version (`x.y.z`, et `x.y`, `latest`) ; jusqu'à 1.2.4, elle l'était sur `reg.cadoles.com/cadoles/hydra-dispatcher-go`. Elle contient le binaire `hydra-dispatcher`, sur Alpine depuis la 1.3.0, avec un shell (busybox) et jq pour les webhooks en programme local, sans gestionnaire de paquets ni OpenSSL, sous un utilisateur non root (uid et gid 65532, ceux des versions précédentes, sur distroless) ; elle écoute sur le port 8080 et se sonde elle-même (`HEALTHCHECK`). Épinglez-la par son digest, et vérifiez sa signature avec la clé publique du dépôt, `cosign.pub` :
 
 ```sh
 cosign verify --key cosign.pub --insecure-ignore-tlog=true \
