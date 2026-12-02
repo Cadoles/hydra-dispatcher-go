@@ -447,3 +447,39 @@ func TestHydraClientSensitive(t *testing.T) {
 		t.Errorf("off: %d", w.Code)
 	}
 }
+
+// admin.hydra_clients.read_only: the role admin reads the list and a client,
+// without a button; the writes are not served, nothing reaches Hydra.
+func TestHydraClientsReadOnly(t *testing.T) {
+	r := newRig(t, "http://dispatcher.test")
+	r.ui.o.HydraClientsReadOnly = true
+	h := withHydra(r)
+	b := r.browser()
+	b.login("alice", password, "")
+	page := b.do(http.MethodGet, "/admin/hydra-clients", nil).Body.String()
+	if !strings.Contains(page, `<a href="/admin/hydra-clients/web">web</a>`) || strings.Contains(page, "_new") ||
+		!strings.Contains(page, "Read alone here: admin.hydra_clients.read_only.") {
+		t.Fatalf("list:\n%s", page)
+	}
+	page = b.do(http.MethodGet, "/admin/hydra-clients/legacy", nil).Body.String()
+	if !strings.Contains(page, "<fieldset disabled>") || strings.Contains(page, ">Save<") || strings.Contains(page, "/rotate") ||
+		strings.Contains(page, "/delete") || strings.Contains(page, "stay allowed") {
+		t.Errorf("a client:\n%s", page)
+	}
+	if w := b.do(http.MethodGet, "/admin/hydra-clients/_new", nil); w.Code != http.StatusNotFound {
+		t.Errorf("the form of a new client: %d", w.Code)
+	}
+	values := hydraValues(b, "web")
+	values.Set("client_name", "Changed")
+	for _, path := range []string{"/admin/hydra-clients", "/admin/hydra-clients/web", "/admin/hydra-clients/web/rotate", "/admin/hydra-clients/web/delete"} {
+		if w := b.do(http.MethodPost, path, values); w.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", path, w.Code)
+		}
+	}
+	if w := b.do(http.MethodGet, "/admin/hydra-clients/web/rotate", nil); w.Code != http.StatusNotFound {
+		t.Errorf("the confirmation of a rotation: %d", w.Code)
+	}
+	if len(h.patches) != 0 || len(h.order) != 2 || h.member("web", "client_name") != `"Web"` || len(r.wrote()) != 0 {
+		t.Errorf("written: %v %v %q", h.patches, h.order, r.wrote())
+	}
+}

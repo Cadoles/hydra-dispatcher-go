@@ -1,7 +1,7 @@
 {{define "content"}}
 <hgroup>
 <h1>Hydra clients</h1>
-<p>The applications that log their users in by Hydra, by its admin API.</p>
+<p>The applications that log their users in by Hydra, by its admin API.{{if $.HydraReadOnly}} Read alone here: admin.hydra_clients.read_only.{{end}}</p>
 </hgroup>
 {{template "notice" .}}
 {{- with .Data}}

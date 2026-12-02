@@ -148,7 +148,8 @@ Toutes des clés de 32 octets (64 caractères hexadécimaux, ou base64), chacune
 | `api.rate_limit_per_minute` | `100` | par adresse |
 | `session.idle_timeout`, `session.max_age` | `30m`, `8h` | la session des écrans |
 | `session.reauth_window` | `5m` | au-delà, une action sensible (un compte, un rôle, un mot de passe, un secret, une suppression) redemande le mot de passe |
-| `hydra_clients.enabled` | vrai | l'écran et l'API des clients de Hydra |
+| `hydra_clients.enabled` | vrai | les écrans des clients de Hydra (l'API d'admin n'en a pas) |
+| `hydra_clients.read_only` | faux | ces écrans en lecture seule, pour le rôle `admin` aussi : la liste et chaque client se lisent, sans création, modification, rotation de secret ni suppression |
 | `client_secret_max_age` | `8760h` | l'âge au-delà duquel le secret d'un client de Hydra est signalé dans l'écran des clients |
 
 ### `ui`

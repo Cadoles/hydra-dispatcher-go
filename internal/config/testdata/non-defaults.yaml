@@ -53,7 +53,7 @@ admin:
     token_ttl: 600
     rate_limit_per_minute: 50
   session: { idle_timeout: 10m, max_age: 4h, reauth_window: 2m }
-  hydra_clients: { enabled: false }
+  hydra_clients: { enabled: false, read_only: true }
   client_secret_max_age: 90d
 ui:
   theme_dir: themes/acme

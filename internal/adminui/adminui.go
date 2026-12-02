@@ -90,11 +90,14 @@ type Options struct {
 	HTTPClient *http.Client
 	// HydraClients are the clients of Hydra's admin API, nil with
 	// admin.hydra_clients.enabled off: their screens are not served.
-	// AllowHTTP is tls.allow_http, which lets an address of return of a
-	// client be in http://; SecretMaxAge is admin.client_secret_max_age.
-	HydraClients HydraClients
-	AllowHTTP    bool
-	SecretMaxAge time.Duration
+	// HydraClientsReadOnly, admin.hydra_clients.read_only, serves their
+	// reading alone, to the role admin too. AllowHTTP is tls.allow_http,
+	// which lets an address of return of a client be in http://;
+	// SecretMaxAge is admin.client_secret_max_age.
+	HydraClients         HydraClients
+	HydraClientsReadOnly bool
+	AllowHTTP            bool
+	SecretMaxAge         time.Duration
 	// Scopes are those an API client may have (admin.Scopes): the boxes of
 	// its form.
 	Scopes []string
@@ -288,9 +291,10 @@ type view struct {
 	Link, LinkText string
 	// HydraClients tells whether the screens of the clients of Hydra are
 	// served, APIDocs the documentation of the admin API: the navigation.
-	HydraClients, APIDocs bool
-	Account               *store.AdminUser
-	Dashboard             *Dashboard
+	// HydraReadOnly, that those screens read alone.
+	HydraClients, APIDocs, HydraReadOnly bool
+	Account                              *store.AdminUser
+	Dashboard                            *Dashboard
 	// Nav is the section of the page in the navigation, Notice what the page
 	// says of the write that led to it, Data what a screen shows.
 	Nav, Notice string
@@ -303,7 +307,7 @@ type view struct {
 func (ui *UI) render(w http.ResponseWriter, status int, name string, v view) {
 	v.Base, v.Asset, v.Version = ui.base, ui.base+"/static/pico.css?v="+ui.sheet.etag, ui.o.Version
 	v.Steps, v.Styles = ui.base+"/static/steps.js?v="+ui.steps.etag, ui.base+"/static/admin.css?v="+ui.styles.etag
-	v.HydraClients, v.APIDocs = ui.o.HydraClients != nil, ui.o.APIDocs
+	v.HydraClients, v.APIDocs, v.HydraReadOnly = ui.o.HydraClients != nil, ui.o.APIDocs, ui.o.HydraClientsReadOnly
 	var b bytes.Buffer
 	if err := ui.pages[name].ExecuteTemplate(&b, "layout", v); err != nil {
 		http.Error(w, "the page could not be rendered", http.StatusInternalServerError)
@@ -334,7 +338,7 @@ func (ui *UI) dashboard(w http.ResponseWriter, r *http.Request, s *current) {
 // show renders a screen of the account s.
 func (ui *UI) show(w http.ResponseWriter, r *http.Request, s *current, status int, page, title, nav string, data any) {
 	v := view{Title: title, Account: &s.account, CSRF: s.session.CSRF, Nav: nav, Data: data,
-		CanWrite: s.account.Role == domain.RoleAdmin && ui.o.Writer != nil}
+		CanWrite: s.account.Role == domain.RoleAdmin && ui.o.Writer != nil && !(nav == "hydra" && ui.o.HydraClientsReadOnly)}
 	if r.Method == http.MethodGet {
 		v.Notice = notices[r.URL.Query().Get("done")]
 	}

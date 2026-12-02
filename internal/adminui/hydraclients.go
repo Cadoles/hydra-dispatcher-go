@@ -22,7 +22,8 @@ import (
 // the form that change alone, by a JSON Patch: the rest of the client stays
 // (Q122). The rules of the ANSSI are named at a creation and at every
 // modification, which they refuse while one is broken; a rotation and a
-// deletion are always allowed (Q123).
+// deletion are always allowed (Q123). With admin.hydra_clients.read_only, the
+// list and a client are read alone, by every role.
 
 // HydraClients are the clients of Hydra's admin API (hydra.Client).
 type HydraClients interface {
@@ -220,6 +221,10 @@ type hydraPage struct {
 func (ui *UI) registerHydraClients() {
 	ui.mux.Handle("GET /admin/hydra-clients", ui.authed(anyRole, ui.hydraClients))
 	ui.mux.Handle("GET /admin/hydra-clients/{id}", ui.authed(anyRole, ui.hydraClientView))
+	if ui.o.HydraClientsReadOnly {
+		// The writes not served: /admin/ answers them 404.
+		return
+	}
 	ui.mux.Handle("GET /admin/hydra-clients/_new", ui.authed(adminRole, ui.fresh(ui.newHydraClient)))
 	ui.mux.Handle("POST /admin/hydra-clients", ui.authed(adminRole, ui.fresh(ui.createHydraClient)))
 	ui.mux.Handle("POST /admin/hydra-clients/{id}", ui.authed(adminRole, ui.fresh(ui.updateHydraClient)))

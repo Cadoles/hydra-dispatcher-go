@@ -12,7 +12,7 @@
 {{template "general" .Errors}}
 {{- if .Unreadable}}
 <article>
-<p><strong>This client cannot be changed here:</strong> a member of it is not of the type the form reads. Change it by Hydra's admin API; turning its secret and deleting it stay allowed.</p>
+<p><strong>This client cannot be changed here:</strong> a member of it is not of the type the form reads. Change it by Hydra's admin API{{if not $.HydraReadOnly}}; turning its secret and deleting it stay allowed{{end}}.</p>
 <p><code>{{.Unreadable}}</code></p>
 </article>
 {{- if $.CanWrite}}
@@ -21,7 +21,7 @@
 {{- else}}
 {{- if and (not .New) .Deviations}}
 <article>
-<p><strong>This client breaks the rules of the ANSSI:</strong> it is saved only once they are kept. Turning its secret and deleting it stay allowed.</p>
+<p><strong>This client breaks the rules of the ANSSI:</strong> it is saved only once they are kept.{{if not $.HydraReadOnly}} Turning its secret and deleting it stay allowed.{{end}}</p>
 <ul>{{range .Deviations}}<li>{{.Field}}: {{.Message}}.</li>{{end}}</ul>
 </article>
 {{- end}}

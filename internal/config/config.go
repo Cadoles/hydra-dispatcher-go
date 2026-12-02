@@ -184,8 +184,11 @@ type Admin struct {
 		MaxAge       Duration `yaml:"max_age"`
 		ReauthWindow Duration `yaml:"reauth_window"`
 	} `yaml:"session"`
+	// HydraClients are the screens of the clients of Hydra: ReadOnly keeps
+	// their reading, without creation, modification, rotation nor deletion.
 	HydraClients struct {
-		Enabled bool `yaml:"enabled"`
+		Enabled  bool `yaml:"enabled"`
+		ReadOnly bool `yaml:"read_only"`
 	} `yaml:"hydra_clients"`
 	ClientSecretMaxAge Duration `yaml:"client_secret_max_age"`
 }
