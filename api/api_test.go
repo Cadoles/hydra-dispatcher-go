@@ -39,3 +39,28 @@ z: { <<: *shared, c: 3, a: [x, "y"] }
 		t.Fatalf("JSON: %v", err)
 	}
 }
+
+// JSONAt changes the server alone, in its place: the document at "/", as
+// written, is that of JSON.
+func TestJSONAt(t *testing.T) {
+	plain, err := JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at, err := JSONAt("/"); err != nil || string(at) != string(plain) {
+		t.Fatalf("at /: %v", err)
+	}
+	at, err := JSONAt("/auth/dispatcher")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(string(plain), `"servers":[{"url":"/"}]`, `"servers":[{"url":"/auth/dispatcher"}]`, 1); string(at) != want || want == string(plain) {
+		t.Errorf("at /auth/dispatcher:\n%.300s", at)
+	}
+	var doc struct {
+		Servers []struct{ URL string } `json:"servers"`
+	}
+	if err := json.Unmarshal(at, &doc); err != nil || len(doc.Servers) != 1 || doc.Servers[0].URL != "/auth/dispatcher" {
+		t.Errorf("servers: %+v, %v", doc.Servers, err)
+	}
+}

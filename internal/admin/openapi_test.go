@@ -383,3 +383,35 @@ func TestDocsPage(t *testing.T) {
 		}
 	}
 }
+
+// The server of docs.json is the path of server.base_url, which the reverse
+// proxy strips: the page tries /auth/dispatcher/admin/v1/token, not
+// /admin/v1/token at the root of the host.
+func TestDocsServer(t *testing.T) {
+	for base, want := range map[string]string{
+		"https://dispatcher.example":                   "/",
+		"https://dispatcher.example/":                  "/",
+		"https://sso.example/auth/dispatcher":          "/auth/dispatcher",
+		"https://sso.example/auth/dispatcher/":         "/auth/dispatcher",
+		"http://localhost:8080/a%20b/dispatcher?x=1#y": "/a b/dispatcher",
+	} {
+		if got := basePath(base); got != want {
+			t.Errorf("basePath(%q) = %q, want %q", base, got, want)
+		}
+	}
+	keys := mustKeys(t, pkcs8(t, ecKey(t, elliptic.P256())), "")
+	a := mustNew(t, Options{Keys: keys, Config: &snapshots{}, Issuer: "https://sso.example/auth/dispatcher", TokenTTL: time.Minute,
+		AuthorizedHosts: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}, RatePerMinute: 100})
+	mux := http.NewServeMux()
+	a.Register(mux)
+	req := httptest.NewRequest(http.MethodGet, "/admin/v1/docs.json", nil)
+	req.RemoteAddr = "10.1.2.3:1"
+	w := httptest.NewRecorder()
+	httpx.Chain(mux, httpx.RealIP(nil)).ServeHTTP(w, req)
+	var doc struct {
+		Servers []struct{ URL string } `json:"servers"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &doc); w.Code != http.StatusOK || err != nil || len(doc.Servers) != 1 || doc.Servers[0].URL != "/auth/dispatcher" {
+		t.Errorf("docs.json: %d %+v %v", w.Code, doc.Servers, err)
+	}
+}

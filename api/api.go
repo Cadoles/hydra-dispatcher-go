@@ -18,12 +18,40 @@ import (
 //go:embed openapi.yaml
 var YAML []byte
 
-// JSON gives the document in JSON, /admin/v1/docs.json: in the order of the
-// YAML, which the page of the documentation follows, its anchors and merges
-// resolved.
+// JSON gives the document in JSON: in the order of the YAML, which the page
+// of the documentation follows, its anchors and merges resolved.
 func JSON() ([]byte, error) { return toJSON(YAML) }
 
+// JSONAt gives the document in JSON with its one server at base,
+// /admin/v1/docs.json: the path of server.base_url, which the reverse proxy
+// strips before the dispatcher. The page of the documentation sends the
+// requests it tries below it, on the host it is read from.
+func JSONAt(base string) ([]byte, error) {
+	root, err := decode(YAML)
+	if err != nil {
+		return nil, err
+	}
+	doc := root.Content[0]
+	for i := 0; i+1 < len(doc.Content); i += 2 {
+		if doc.Content[i].Value == "servers" {
+			doc.Content[i+1] = &yaml.Node{Kind: yaml.SequenceNode, Content: []*yaml.Node{{Kind: yaml.MappingNode, Content: []*yaml.Node{
+				{Kind: yaml.ScalarNode, Tag: "!!str", Value: "url"}, {Kind: yaml.ScalarNode, Tag: "!!str", Value: base}}}}}
+			return nodeJSON(root)
+		}
+	}
+	return nil, errors.New("openapi.yaml: no servers")
+}
+
 func toJSON(data []byte) ([]byte, error) {
+	root, err := decode(data)
+	if err != nil {
+		return nil, err
+	}
+	return nodeJSON(root)
+}
+
+// decode reads the one document of data, a mapping.
+func decode(data []byte) (*yaml.Node, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var root, more yaml.Node
 	if err := dec.Decode(&root); err != nil {
@@ -33,9 +61,13 @@ func toJSON(data []byte) ([]byte, error) {
 	if err := dec.Decode(&more); !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("openapi.yaml: one document, not more (%v)", err)
 	}
+	return &root, nil
+}
+
+func nodeJSON(root *yaml.Node) ([]byte, error) {
 	c := converter{path: map[*yaml.Node]bool{}}
 	var b bytes.Buffer
-	if err := c.writeJSON(&b, &root); err != nil {
+	if err := c.writeJSON(&b, root); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil

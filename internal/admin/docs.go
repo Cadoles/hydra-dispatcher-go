@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/Cadoles/hydra-dispatcher-go/api"
@@ -56,8 +58,11 @@ func (a asset) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // registerDocs serves the document, /docs.json, and the page that shows it,
 // /docs, to the addresses of the allowlist, without a token, as Symfony did.
+// The server of the document is the path of server.base_url, the Issuer, that
+// the reverse proxy strips: the requests the page tries go below it, not to
+// the root of the host (/auth/dispatcher/admin/v1/token, not /admin/v1/token).
 func (a *API) registerDocs() error {
-	doc, err := api.JSON()
+	doc, err := api.JSONAt(basePath(a.o.Issuer))
 	if err != nil {
 		return fmt.Errorf("openapi: %w", err)
 	}
@@ -81,4 +86,13 @@ func (a *API) registerDocs() error {
 	a.route("GET "+Prefix+"/docs/scalar.js", newAsset("text/javascript; charset=utf-8", scalar))
 	a.route("GET "+Prefix+"/docs/init.js", newAsset("text/javascript; charset=utf-8", init))
 	return nil
+}
+
+// basePath is the path of the URL base, without its last slash; "/" for none.
+func basePath(base string) string {
+	u, err := url.Parse(base)
+	if err != nil || strings.TrimSuffix(u.Path, "/") == "" {
+		return "/"
+	}
+	return strings.TrimSuffix(u.Path, "/")
 }

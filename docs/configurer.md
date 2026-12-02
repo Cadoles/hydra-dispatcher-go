@@ -70,7 +70,7 @@ dispatcher:
 | Clé | Défaut | Sens |
 | --- | --- | --- |
 | `listen` | `:8080` | l'adresse d'écoute |
-| `base_url` | requis | l'URL publique ; les liens et les redirections en partent. Son chemin est un préfixe que le reverse proxy retire avant le dispatcher, qui sert à la racine : un proxy qui le laisse fait répondre 404 à toutes les pages (`livrer.md`, l'Ingress de l'exemple) |
+| `base_url` | requis | l'URL publique ; les liens et les redirections en partent, et les requêtes qu'essaie la documentation de l'API (`/admin/v1/docs`). Son chemin est un préfixe que le reverse proxy retire avant le dispatcher, qui sert à la racine : un proxy qui le laisse fait répondre 404 à toutes les pages (`livrer.md`, l'Ingress de l'exemple) |
 | `trusted_proxies` | requis | les mandataires dont le dispatcher croit le `X-Forwarded-For` ; l'adresse d'un navigateur sert à l'audit, aux allowlists et à la limite des échecs |
 | `cookie_path` | `/` | le chemin des cookies du dispatcher ; sous `/`, en HTTPS, ils prennent le préfixe `__Host-` |
 | `replicas_hint` | | au-dessus de 1, le store en mémoire est refusé |
