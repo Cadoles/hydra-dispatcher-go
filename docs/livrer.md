@@ -165,7 +165,20 @@ Hors Kubernetes, le principe est le même : `migrate` et `bootstrap` avant chaqu
 
 ## Reprendre depuis le dispatcher Symfony
 
-L'outil `symfonyimport` n'est pas dans l'image : il se lance depuis les sources du dépôt, avec Go.
+Les comptes de l'admin et les clients de l'API se reprennent d'eux-mêmes, par `bootstrap` ; la configuration, par l'outil `symfonyimport`, qui n'est pas dans l'image : il se lance depuis les sources du dépôt, avec Go.
+
+- **Les comptes de l'admin et les clients de l'API**, avec `store.symfony_import_dsn` (ou `_file`) : la base du Symfony, à donner au Job, pas au Deployment. Après la graine et `-create-admin`, `bootstrap` les copie de la base du Symfony dans celle du Go, une fois :
+
+  | Situation | Ce que fait `bootstrap` |
+  | --- | --- |
+  | réglage vide | rien |
+  | base du Symfony absente, ou sans ses tables | une ligne au journal (`symfony_import.absent`), puis il continue |
+  | reprise jamais faite | la copie, chaque ligne écrite sur la sortie standard comme les changements de la graine, au journal d'audit (`symfony import`), puis une marque en base |
+  | reprise déjà faite (la marque) | rien (`symfony_import.done_before`) |
+  | autre erreur : mot de passe refusé, base injoignable | échec |
+  | un compte ou un client que les règles du Go refusent | échec, chaque refus nommé, rien de la reprise écrit |
+
+  Ce que la base du Go a déjà, de la graine ou de `-create-admin`, est gardé tel quel. Un client dont le secret n'est pas un hash bcrypt (gardé en clair par la CLI du Symfony, il n'a jamais eu de jeton) est laissé de côté, avec un avertissement. La marque empêche qu'un compte supprimé dans l'admin du Go revienne au déploiement suivant, tant que la base du Symfony existe ; une fois celle-ci supprimée, le réglage peut partir. `bootstrap -dry-run` dit ce que la reprise écrirait. Pour reprendre de nouveau, après un retour arrière par exemple, `symfonyimport accounts` à la main, ci-dessous, ou la ligne de `symfony_import` supprimée de la base du Go.
 
 - **La configuration** : `symfonyimport export` lit l'API d'administration du Symfony en marche et écrit les apps, les flows et les réglages au format de la graine, sur la sortie standard ; à relire, puis à donner à `bootstrap`. Un `dispatcher.yaml` du Symfony s'importe aussi directement, une fois ses `%env(VAR)%` réécrits `${VAR}`.
 
@@ -175,7 +188,7 @@ L'outil `symfonyimport` n'est pas dans l'image : il se lance depuis les sources 
 
   **Les apps exportées n'ont pas d'`allowed_sources`** : le Symfony n'en avait pas. Les déclarer pour chaque app avant `bootstrap`. Sans elles, toute adresse de `emulated_api_authorized_hosts` peut accepter les étapes de n'importe quelle app.
 
-- **Les comptes de l'admin et les clients de l'API** : `symfonyimport accounts` les copie de la base du Symfony dans celle du Go, chaque refus nommé avant toute écriture ; un compte ou un client déjà présent est laissé tel quel. `-dry-run` dit ce qu'il écrirait.
+- **Les mêmes, à la main** : `symfonyimport accounts` les copie de la base du Symfony dans celle du Go, chaque refus nommé avant toute écriture ; un compte ou un client déjà présent est laissé tel quel. `-dry-run` dit ce qu'il écrirait. Il ne lit ni ne pose la marque de `bootstrap`.
 
   ```sh
   go run ./tools/symfonyimport accounts -config dispatcher.yaml -symfony-dsn-file <fichier> -dry-run
@@ -189,7 +202,7 @@ Le passage du Symfony au Go se fait en place, sans faire tourner les deux à la 
 
 1. **Avant** : la nouvelle base, les clés et la configuration du Go prêtes ; le Go prend le même Redis que le Symfony, sous un autre préfixe (`state.key_prefix`), pour que les clés du Symfony restent. Relever aussi une mesure de référence du Symfony (la latence à l'ingress, le volume de connexions, la charge de Hydra) : c'est à elle que se compare le Go ensuite.
 2. **Le Job** avec l'image du Go : `migrate`, `bootstrap -dry-run` relu, `bootstrap`.
-3. **La reprise des comptes et des clients** : `symfonyimport accounts`, qui n'est pas dans l'image. Il se lance depuis un poste qui a Go et les sources, et qui joint les deux bases (un `kubectl port-forward` vers chacune, par exemple).
+3. **La reprise des comptes et des clients** : par `bootstrap`, au Job, avec `store.symfony_import_dsn` (« Reprendre depuis le dispatcher Symfony »).
 4. **Le déploiement** : les mêmes Deployment, Service et Ingress, sans les renommer (un objet renommé est un objet supprimé et recréé, ce qui complique le retour). L'image, le port (8080), les sondes, la configuration et les secrets changent, et l'Ingress retire le préfixe si le Symfony le gardait. Avec `strategy: Recreate` pour cette fois : quelques secondes de coupure, et jamais les deux versions sur le trafic en même temps. Hors des heures de pointe.
 5. **Une fenêtre de quelques semaines** : les login apps restent sur les chemins v1 de l'API émulée, Hydra reste dans sa version ; la base, l'image, la configuration et les secrets du Symfony sont gardés.
 6. **En cas de problème** : redéployer la version d'avant (le revert du changement). Ce qui a été modifié dans l'admin du Go pendant la fenêtre n'est pas reporté au Symfony.

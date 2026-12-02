@@ -39,6 +39,7 @@ func (c *Config) secretFiles() []secretFile {
 		keyFile("secrets.webhook_signing_key", s.WebhookSigningKeyFile, &s.WebhookSigningKey),
 		keyFile("secrets.audit_key", s.AuditKeyFile, &s.AuditKey),
 		dsnFile("store.dsn", c.Store.DSNFile, &c.Store.DSN),
+		dsnFile("store.symfony_import_dsn", c.Store.SymfonyImportDSNFile, &c.Store.SymfonyImportDSN),
 		dsnFile("state.redis_dsn", c.State.RedisDSNFile, &c.State.RedisDSN),
 		textFile("admin.api.private_key", c.Admin.API.PrivateKeyFile, &c.Admin.API.PrivateKey),
 	}

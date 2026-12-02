@@ -56,6 +56,14 @@ and writes nothing; in a terminal, `-force` prints them and asks, unless
 migrates at startup with `serve.migrate: true`, and
 bootstraps with `serve.bootstrap: missing` or `force`, logging the changes.
 
+With `store.symfony_import_dsn`, the database of the Symfony dispatcher,
+`bootstrap` then imports its admin accounts and API clients, once: what the Go
+database holds is kept, and the mark of the import stops the next ones, so that
+an account deleted here does not come back. A database of Symfony absent, or
+without its tables, is logged (`symfony_import.absent`) and the bootstrap goes
+on; any other error fails it, an account the rules refuse too, nothing of the
+import written. `serve` never imports.
+
 An app's `receive_claims` names the claims of the previous steps it receives,
 `[]` none. Without the key, a new app receives every claim and `-force` leaves
 an existing one as it is; `~` gives every claim, to an app that has a list

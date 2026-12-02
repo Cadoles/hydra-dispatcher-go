@@ -64,6 +64,8 @@ type fakeStore struct {
 	clients  []store.APIClient
 	admins   []store.AdminUser
 	writeErr error
+	// imported is the mark of the import of Symfony, zero for none.
+	imported time.Time
 }
 
 func (f *fakeStore) record(call string) {
@@ -751,4 +753,21 @@ func (f *fakeStore) AdminBySubject(_ context.Context, sub string) (store.AdminUs
 		return store.AdminUser{}, false, nil
 	}
 	return f.admins[i], true, nil
+}
+
+func (f *fakeStore) SymfonyImported(context.Context) (time.Time, error) {
+	f.record("symfony imported")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.imported, nil
+}
+
+func (f *fakeStore) MarkSymfonyImported(context.Context, int, int) error {
+	f.record("mark symfony imported")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.imported.IsZero() {
+		f.imported = time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	}
+	return nil
 }

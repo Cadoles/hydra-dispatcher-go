@@ -43,6 +43,7 @@ remember:
 store:
   backend: postgres   # the only backend: the one key equal to its default
   dsn: "postgres://dispatcher@postgres/dispatcher"
+  symfony_import_dsn: "postgres://dispatcher@postgres/hydra-dispatcher"
 admin:
   ui: { enabled: false, password_login: false }
   api:

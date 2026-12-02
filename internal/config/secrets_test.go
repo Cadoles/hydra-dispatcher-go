@@ -64,9 +64,10 @@ func TestSecretFiles(t *testing.T) {
 
 	t.Run("DSNs and the private key", func(t *testing.T) {
 		env := required(map[string]string{
-			"DISPATCHER_STORE_DSN_FILE":             secretFileOf(t, "postgres://u:p@db/d?serverVersion=17\n"),
-			"DISPATCHER_STATE_REDIS_DSN_FILE":       secretFileOf(t, "redis://:p@redis:6379/0"),
-			"DISPATCHER_ADMIN_API_PRIVATE_KEY_FILE": secretFileOf(t, "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"),
+			"DISPATCHER_STORE_DSN_FILE":                secretFileOf(t, "postgres://u:p@db/d?serverVersion=17\n"),
+			"DISPATCHER_STORE_SYMFONY_IMPORT_DSN_FILE": secretFileOf(t, "postgresql://u:p@db/hydra-dispatcher?serverVersion=16&charset=utf8"),
+			"DISPATCHER_STATE_REDIS_DSN_FILE":          secretFileOf(t, "redis://:p@redis:6379/0"),
+			"DISPATCHER_ADMIN_API_PRIVATE_KEY_FILE":    secretFileOf(t, "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"),
 		})
 		delete(env, "DISPATCHER_STORE_DSN")
 		c, warnings, err := Load("", envOf(env))
@@ -78,7 +79,10 @@ func TestSecretFiles(t *testing.T) {
 			c.Admin.API.PrivateKey != "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----" {
 			t.Errorf("store %q, state %q, private key %q", c.Store.DSN, c.State.RedisDSN, c.Admin.API.PrivateKey)
 		}
-		if !hasWarning(warnings, "store.dsn: serverVersion dropped") {
+		if c.Store.SymfonyImportDSN != "postgresql://u:p@db/hydra-dispatcher" {
+			t.Errorf("symfony import %q", c.Store.SymfonyImportDSN)
+		}
+		if !hasWarning(warnings, "store.dsn: serverVersion dropped") || !hasWarning(warnings, "store.symfony_import_dsn: charset, serverVersion dropped") {
 			t.Errorf("warnings %q", warnings)
 		}
 	})

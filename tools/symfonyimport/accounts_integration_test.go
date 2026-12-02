@@ -20,6 +20,7 @@ import (
 
 	"github.com/Cadoles/hydra-dispatcher-go/internal/domain"
 	"github.com/Cadoles/hydra-dispatcher-go/internal/store"
+	"github.com/Cadoles/hydra-dispatcher-go/internal/symfonyimport"
 )
 
 // database creates an empty database for t, dropped at its end, and gives
@@ -165,7 +166,7 @@ func TestAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = godb.Close() }()
-	if err := godb.QueryRow(`SELECT updated_by FROM api_client WHERE id = 'ops'`).Scan(&by); err != nil || by != importAuthor {
+	if err := godb.QueryRow(`SELECT updated_by FROM api_client WHERE id = 'ops'`).Scan(&by); err != nil || by != symfonyimport.Author {
 		t.Errorf("updated_by %q, %v", by, err)
 	}
 

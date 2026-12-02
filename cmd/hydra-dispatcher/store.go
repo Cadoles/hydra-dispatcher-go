@@ -53,6 +53,8 @@ type configStore interface {
 	SetSecrets(keys *secretbox.Keys)
 	EncryptedSettings(ctx context.Context) ([]store.EncryptedSetting, error)
 	Rekey(ctx context.Context) ([]string, error)
+	SymfonyImported(ctx context.Context) (time.Time, error)
+	MarkSymfonyImported(ctx context.Context, users, clients int) error
 }
 
 // openStore opens the configuration store at dsn. The tests replace it:
@@ -235,7 +237,10 @@ func bootstrap(ctx context.Context, args []string) error {
 		}
 		printChanges(out(), changes)
 		if *dryRun || !writes(changes) {
-			return admin.create(ctx, cfg, logs, *dryRun)
+			if err := admin.create(ctx, cfg, logs, *dryRun); err != nil {
+				return err
+			}
+			return importSymfony(ctx, cfg, db, logs, *dryRun)
 		}
 		if !confirm(stdin, os.Stderr, "Write these changes?") {
 			fmt.Fprintln(os.Stderr, "Nothing written.")
@@ -260,7 +265,10 @@ func bootstrap(ctx context.Context, args []string) error {
 	}
 	warnWidened(ctx, changes, logs.app)
 	warnOverwrites(ctx, changes, logs.app)
-	return admin.create(ctx, cfg, logs, false)
+	if err := admin.create(ctx, cfg, logs, false); err != nil {
+		return err
+	}
+	return importSymfony(ctx, cfg, db, logs, false)
 }
 
 // newAdmin is the account bootstrap -create-admin creates.

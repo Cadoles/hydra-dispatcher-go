@@ -157,6 +157,11 @@ type Store struct {
 	DSN     string `yaml:"dsn"`
 	// DSNFile gives DSN by a file, as a secret (Q87).
 	DSNFile string `yaml:"dsn_file"`
+	// SymfonyImportDSN is the database of the Symfony dispatcher, whose admin
+	// accounts and API clients bootstrap imports, once: "" for none.
+	// SymfonyImportDSNFile gives it by a file, as a secret.
+	SymfonyImportDSN     string `yaml:"symfony_import_dsn"`
+	SymfonyImportDSNFile string `yaml:"symfony_import_dsn_file"`
 }
 
 type Admin struct {
@@ -393,8 +398,9 @@ func Load(path string, environ []string) (*Config, []string, error) {
 }
 
 // resolve fills the values that default to other values, reads the
-// secrets given as files, and drops from store.dsn what Doctrine's
-// DATABASE_URL holds and Postgres refuses.
+// secrets given as files, and drops from store.dsn and
+// store.symfony_import_dsn what Doctrine's DATABASE_URL holds and Postgres
+// refuses.
 func (c *Config) resolve() (warnings []string, err error) {
 	c.Seed.resolve()
 	if err := c.readSecretFiles(); err != nil {
@@ -403,6 +409,9 @@ func (c *Config) resolve() (warnings []string, err error) {
 	var dropped []string
 	if c.Store.DSN, dropped = withoutDoctrine(c.Store.DSN); len(dropped) > 0 {
 		warnings = append(warnings, fmt.Sprintf("store.dsn: %s dropped, parameters of Doctrine that Postgres refuses", strings.Join(dropped, ", ")))
+	}
+	if c.Store.SymfonyImportDSN, dropped = withoutDoctrine(c.Store.SymfonyImportDSN); len(dropped) > 0 {
+		warnings = append(warnings, fmt.Sprintf("store.symfony_import_dsn: %s dropped, parameters of Doctrine that Postgres refuses", strings.Join(dropped, ", ")))
 	}
 	if c.Security.MetricsAuthorizedHosts == nil {
 		l := append(List{}, c.Security.AdminAuthorizedHosts...)

@@ -134,6 +134,7 @@ Toutes des clés de 32 octets (64 caractères hexadécimaux, ou base64), chacune
 | --- | --- | --- |
 | `backend` | `postgres` | le seul possible |
 | `dsn`, `dsn_file` | requis | la base ; les paramètres propres à Doctrine (un `DATABASE_URL` de Symfony) sont retirés, avec un avertissement |
+| `symfony_import_dsn`, `symfony_import_dsn_file` | | la base du dispatcher Symfony, dont `bootstrap` reprend une fois les comptes de l'admin et les clients de l'API (`livrer.md`, « Reprendre depuis le dispatcher Symfony ») ; vide, aucune reprise. Les paramètres de Doctrine sont retirés de même |
 
 ### `admin`
 
