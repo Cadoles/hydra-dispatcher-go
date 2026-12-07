@@ -17,12 +17,12 @@ keeps its contracts: the URLs Hydra calls, the emulated API, the format of
 
 In French, in [`docs/`](docs):
 
-- [comprendre.md](docs/comprendre.md): what the dispatcher does and how a
+- [overview.md](docs/overview.md): what the dispatcher does and how a
   sign-in goes through it, with a glossary;
-- [livrer.md](docs/livrer.md): deploying, moving over from the Symfony
+- [deployment.md](docs/deployment.md): deploying, moving over from the Symfony
   dispatcher, upgrading;
-- [configurer.md](docs/configurer.md): every key of `dispatcher.yaml`;
-- [exploiter.md](docs/exploiter.md): probes, metrics, alerts, logs, error codes;
+- [configuration.md](docs/configuration.md): every key of `dispatcher.yaml`;
+- [operations.md](docs/operations.md): probes, metrics, alerts, logs, error codes;
 - [webhooks.md](docs/webhooks.md): the login and consent webhooks;
 - [rotation.md](docs/rotation.md): rotating keys and certificates;
 - [themes.md](docs/themes.md): customizing the pages.
@@ -60,7 +60,7 @@ UI or through the admin API, and every instance reloads them.
 - Until 2.0, the Symfony dispatcher's variables (`DATABASE_URL`,
   `HYDRA_ADMIN_BASE_URL`…) are still read, with a warning.
 
-Every key is described in [configurer.md](docs/configurer.md).
+Every key is described in [configuration.md](docs/configuration.md).
 
 ## Development
 

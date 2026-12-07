@@ -1,6 +1,6 @@
 # Exploiter le dispatcher
 
-Ce document s'adresse à qui fait tourner le dispatcher : ce qu'il montre de lui (sondes, métriques, journaux, erreurs, traces), les alertes à poser, comment ouvrir un debug à chaud, et que faire devant chaque code d'erreur. Il suppose lus `comprendre.md` et `livrer.md`. La rotation des clés a son document, `rotation.md`.
+Ce document s'adresse à qui fait tourner le dispatcher : ce qu'il montre de lui (sondes, métriques, journaux, erreurs, traces), les alertes à poser, comment ouvrir un debug à chaud, et que faire devant chaque code d'erreur. Il suppose lus `overview.md` et `deployment.md`. La rotation des clés a son document, `rotation.md`.
 
 ## Les sondes
 

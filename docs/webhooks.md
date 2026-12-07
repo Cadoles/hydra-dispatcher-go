@@ -5,7 +5,7 @@ Deux réglages de la graine nomment chacun un webhook, appelé juste avant d'acc
 - `login_accept_webhook_url`, avant l'accept du login (celui de la dernière étape, ou celui d'un skip) ;
 - `consent_accept_webhook_url`, avant l'accept du consent.
 
-Vide, pas d'appel. Le webhook reçoit ce que le dispatcher va envoyer à Hydra et peut le modifier (`comprendre.md`, « Les webhooks »).
+Vide, pas d'appel. Le webhook reçoit ce que le dispatcher va envoyer à Hydra et peut le modifier (`overview.md`, « Les webhooks »).
 
 ## Trois formes
 
@@ -42,7 +42,7 @@ Le récepteur doit refuser une signature qui ne se vérifie pas, et un timestamp
 - Il reçoit la requête suivie d'un saut de ligne sur son entrée standard, répond sur sa sortie standard et sort avec le code 0.
 - Il a `webhooks.process_timeout` pour le faire (5 s par défaut) ; au plus `webhooks.max_processes` tournent à la fois (32).
 - Il tourne dans son propre groupe de processus, tué à sa fin comme au délai dépassé : ce qu'il laisse derrière lui meurt avec lui, un démon compris. Dans l'image, `tini` est le PID 1 et récolte les orphelins ; une image dérivée qui s'en passe se lance avec `docker run --init`.
-- Il ne voit de l'environnement que `PATH`, `HOME`, `LANG`, `LC_ALL` et `TZ`. Il peut pourtant lire celui du dispatcher dans `/proc/1/environ` : c'est pourquoi un secret donné par une variable d'environnement est signalé au démarrage (`configurer.md`, « Comment elle se lit »).
+- Il ne voit de l'environnement que `PATH`, `HOME`, `LANG`, `LC_ALL` et `TZ`. Il peut pourtant lire celui du dispatcher dans `/proc/1/environ` : c'est pourquoi un secret donné par une variable d'environnement est signalé au démarrage (`configuration.md`, « Comment elle se lit »).
 - Ce qu'il écrit sur sa sortie d'erreur est perdu.
 - Une sortie standard vide ne change rien.
 

@@ -1,6 +1,6 @@
 # Faire tourner les clés
 
-Ce document dit comment changer chaque clé et chaque certificat du dispatcher sans coupure, et quoi faire en cas de fuite. Il suppose lu `configurer.md` (la section `secrets`).
+Ce document dit comment changer chaque clé et chaque certificat du dispatcher sans coupure, et quoi faire en cas de fuite. Il suppose lu `configuration.md` (la section `secrets`).
 
 ## Le principe
 

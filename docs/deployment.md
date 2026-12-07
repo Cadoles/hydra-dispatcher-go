@@ -1,6 +1,6 @@
 # Livrer le dispatcher
 
-Ce document s'adresse à qui déploie le dispatcher : il dit quoi déployer, ce qu'il faut avant, et comment l'installer, le vérifier, le mettre à jour et revenir en arrière. Il suppose lu `comprendre.md` ; la configuration est détaillée dans `configurer.md`, l'exploitation dans `exploiter.md`. Il ne dit rien de propre à un déploiement donné : chacun documente le sien à côté de ses manifestes.
+Ce document s'adresse à qui déploie le dispatcher : il dit quoi déployer, ce qu'il faut avant, et comment l'installer, le vérifier, le mettre à jour et revenir en arrière. Il suppose lu `overview.md` ; la configuration est détaillée dans `configuration.md`, l'exploitation dans `operations.md`. Il ne dit rien de propre à un déploiement donné : chacun documente le sien à côté de ses manifestes.
 
 ## Ce qu'on déploie
 
@@ -22,7 +22,7 @@ Le même binaire fait tout, par ses sous-commandes : `serve` (le service), `migr
 - un **Service** vers le port 8080 ;
 - un **Ingress** pour les navigateurs. **Le dispatcher sert à la racine** : si son URL publique a un chemin (`server.base_url: https://exemple.fr/auth/dispatcher`), l'Ingress doit retirer ce chemin avant de lui passer la requête. Sans cela, toutes les pages répondent 404. Le dispatcher remet ce chemin devant les liens de ses pages. Les sondes, les login apps et tout ce qui appelle le Service directement n'utilisent pas le préfixe ;
 - une **ConfigMap** qui porte `dispatcher.yaml`, montée en lecture seule ;
-- un **Secret** pour les clés et l'URL de la base. Avec `envFrom`, ses clés sont les noms des variables que `dispatcher.yaml` lit en `${VAR}` : dans l'exemple de `configurer.md`, `DISPATCHER_COOKIE_KEY`, `DISPATCHER_CHALLENGE_KEY`, `DISPATCHER_ENCRYPTION_KEY` et `DATABASE_URL`. Ils peuvent aussi se donner en fichiers montés (`configurer.md`, « Comment elle se lit »).
+- un **Secret** pour les clés et l'URL de la base. Avec `envFrom`, ses clés sont les noms des variables que `dispatcher.yaml` lit en `${VAR}` : dans l'exemple de `configuration.md`, `DISPATCHER_COOKIE_KEY`, `DISPATCHER_CHALLENGE_KEY`, `DISPATCHER_ENCRYPTION_KEY` et `DATABASE_URL`. Ils peuvent aussi se donner en fichiers montés (`configuration.md`, « Comment elle se lit »).
 
 À l'arrêt (SIGTERM), l'instance répond 503 sur `/ready` pendant `server.drain_delay` tout en servant encore, le temps que Kubernetes la retire du Service ; puis elle laisse 6 s aux requêtes en cours. Sous Kubernetes, poser `drain_delay: 5s`, et un `terminationGracePeriodSeconds` d'au moins `drain_delay` + 10 s.
 
@@ -127,7 +127,7 @@ Hors Kubernetes, le principe est le même : `migrate` et `bootstrap` avant chaqu
   - en 2.2, donner au dispatcher les `secrets.system` de Hydra lui permet de déchiffrer les challenges lui-même, sans appeler l'admin à chaque requête (`hydra.system_secrets`) ; sans eux, il valide les challenges par l'admin, comme en 2.1.
 - **Une base Postgres** : une base et un rôle qui en est propriétaire, que `migrate` remplit. La CI joue Postgres 17.
 - **Redis**, ou Dragonfly, dès que le dispatcher tourne en plus d'un exemplaire : les connexions en cours y vivent, partagées. Une instance seule peut garder les siennes en mémoire, perdues à son redémarrage. La CI joue Redis 7 ; hydra-dev, Dragonfly.
-- **Les clés**, à générer une fois et à garder secrètes (`configurer.md`, « Les secrets ») : `secrets.cookie_key`, `secrets.challenge_key`, `secrets.encryption_key`, et `secrets.webhook_signing_key` si des webhooks sont configurés. Chacune fait 32 octets :
+- **Les clés**, à générer une fois et à garder secrètes (`configuration.md`, « Les secrets ») : `secrets.cookie_key`, `secrets.challenge_key`, `secrets.encryption_key`, et `secrets.webhook_signing_key` si des webhooks sont configurés. Chacune fait 32 octets :
 
   ```sh
   openssl rand -hex 32
@@ -143,7 +143,7 @@ Hors Kubernetes, le principe est le même : `migrate` et `bootstrap` avant chaqu
 ## Installer
 
 1. Créer la base, le rôle et le Secret des clés.
-2. Écrire `dispatcher.yaml` : l'infrastructure, puis la graine, les apps et les flows (`configurer.md`).
+2. Écrire `dispatcher.yaml` : l'infrastructure, puis la graine, les apps et les flows (`configuration.md`).
 3. Jouer `migrate`, puis `bootstrap -dry-run`, qui dit ce qu'il écrirait sans rien écrire : relire. Puis `bootstrap`.
 4. Créer le premier compte de l'admin, au choix :
    - `hydra-dispatcher bootstrap -create-admin admin -password-file <fichier>`, dans le Job : le compte créé s'il n'existe pas, laissé tel quel sinon ;
@@ -194,7 +194,7 @@ Les comptes de l'admin et les clients de l'API se reprennent d'eux-mêmes, par `
   go run ./tools/symfonyimport accounts -config dispatcher.yaml -symfony-dsn-file <fichier> -dry-run
   ```
 
-- **Les variables d'environnement du Symfony** restées dans le conteneur sont lues en repli, avec un avertissement, quand le fichier ne fixe pas la clé correspondante (`configurer.md`, « Les variables du Symfony »).
+- **Les variables d'environnement du Symfony** restées dans le conteneur sont lues en repli, avec un avertissement, quand le fichier ne fixe pas la clé correspondante (`configuration.md`, « Les variables du Symfony »).
 
 ## Basculer, et revenir en arrière
 

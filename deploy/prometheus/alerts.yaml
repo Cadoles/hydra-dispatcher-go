@@ -1,5 +1,5 @@
 # Alerting rules of the hydra-dispatcher, for Prometheus (or a PrometheusRule
-# of the Prometheus operator, under its spec). docs/exploiter.md says what each
+# of the Prometheus operator, under its spec). docs/operations.md says what each
 # means and what to do. The thresholds are proposals, to set against the load
 # measured on the bench: adjust them per deployment.
 #
