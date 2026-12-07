@@ -7,7 +7,7 @@
 # A new version (Renovate opens its pull request): the integrity is that of the
 # registry (npm view @picocss/pico@<version> dist.integrity), the sha256 the
 # one this script says when it differs; then open the admin UI and read the
-# Issues panel for a violation of its CSP before merging (README.md).
+# Issues panel for a violation of its CSP before merging (CONTRIBUTING.md).
 set -eu
 
 PICO_VERSION=2.1.1 # renovate: datasource=npm depName=@picocss/pico

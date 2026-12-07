@@ -206,7 +206,7 @@ Sous `dispatcher:`. `bootstrap` l'écrit en base :
 - **sans `-force`**, il crée ce qui manque et laisse ce qui existe ;
 - **avec `-force`**, il réécrit aussi ce qui existe pour le rendre conforme à la graine.
 
-`bootstrap` ne supprime jamais : une app, un flow ou un client présent en base et absent de la graine reste. Sous `-force`, une app dont la graine ne nomme pas `receive_claims`, ou pas `skip_check_url`, garde ce que la base tient pour cette clé (la clé de vérification comprise) ; `~` la remet à vide. En terminal, `-force` montre ce qu'il va changer et demande confirmation, sauf `-yes`.
+`bootstrap` ne supprime jamais : une app, un flow ou un client présent en base et absent de la graine reste. Sous `-force`, une app dont la graine ne nomme pas `receive_claims`, ou pas `skip_check_url`, garde ce que la base tient pour cette clé (la clé de vérification comprise) ; `~` la remet à vide. Une graine qui nomme `skip_check_url` sans sa clé garde celle de la base, et est refusée s'il n'y en a pas. En terminal, `-force` montre ce qu'il va changer et demande confirmation, sauf `-yes`. Les changements s'écrivent sur la sortie standard, le journal sur la sortie d'erreur.
 
 `bootstrap -dry-run` dit ce qu'il ferait. `config dump` rend la base dans ce format, sans les secrets ; `config diff` dit ce que `bootstrap -force` changerait.
 
@@ -221,7 +221,7 @@ Sous `dispatcher:`. `bootstrap` l'écrit en base :
 | `auth_mode` | comment l'app est reconnue sur l'API émulée : `network`, par ses adresses (par défaut). `mtls`, par son certificat client, est accepté mais pas encore servi : le dispatcher ne sert pas de TLS, et refuse tous les appels d'une telle app (un avertissement le dit au démarrage) |
 | `allowed_sources` | en `network`, les adresses de l'app ; vides, celles de `security.emulated_api_authorized_hosts` |
 | `client_cert_fingerprint` | en `mtls`, l'empreinte SHA-256 de son certificat |
-| `receive_claims` | les claims des étapes précédentes que l'app reçoit ; sans la clé, tous pour une app nouvelle ; `[]`, aucun ; `~`, tous |
+| `receive_claims` | les claims des étapes précédentes que l'app reçoit ; sans la clé, tous pour une app nouvelle ; `[]`, aucun ; `~`, tous (sur une app qui avait une liste, avec l'avertissement `bootstrap.claims_widened`) |
 | `skip_check_url`, `skip_check_key` (ou `skip_check_key_file`), `skip_check_signals` | la vérification préalable : l'URL de l'app, sa clé de 32 octets (chiffrée en base, absente de `config dump`), les signaux du navigateur qu'elle reçoit (`ip` ou `full_ip`, `user_agent`, `client_hints`, `accept_language`, `device_age`) |
 
 ### Les flows (`flows`)
@@ -247,7 +247,7 @@ Sous `dispatcher:`. `bootstrap` l'écrit en base :
 | `challenge_ttl` | `1h` | la durée d'une connexion en cours |
 | `remember`, `login_remember_for` (ou `session_ttl`) | vrai, `24h` | la session que Hydra garde après une connexion |
 | `consent_remember_for` | un mois | la mémoire d'un consentement chez Hydra |
-| `login_accept_webhook_url`, `consent_accept_webhook_url` | | les webhooks ; une URL, ou un programme local : un script shell ou jq, présents dans l'image (README, « Webhooks ») |
+| `login_accept_webhook_url`, `consent_accept_webhook_url` | | les webhooks ; une URL, ou un programme local : un script shell ou jq, présents dans l'image (`webhooks.md`) |
 | `supported_locales`, `default_locale`, `fallback_locale` | `[fr, en]`, `fr`, `en` | les langues des pages |
 | `skip_scopes` | `equal` | les scopes qu'un client demande, comparés à ceux de la connexion gardée pour réutiliser la session (`skip`) : `equal`, les mêmes ; `subset`, une partie d'entre eux ; `any`, quels qu'ils soient, comme le dispatcher Symfony. La session réutilisée sert les claims de la connexion gardée, réduits aux scopes demandés avec `consent.claims_filter: strict`. Avec des apps qui filtrent leurs claims par scopes, `subset` sous `strict` est le choix sûr : sous `any`, un client qui demande plus de scopes que la connexion gardée ne reçoit que les claims qu'elle a, tant que le cookie vit. `any` convient à des apps qui rendent tous leurs claims quels que soient les scopes, comme hydra-sql avec `FILTER_CLAIMS_BY_SCOPE=false`, ou hydra-oidc |
 | `acr_values_mode` | `prefer` | ce que font des `acr_values` qu'aucun flow ne déclare : `prefer`, tous les flows restent offerts ; `require`, le login est rejeté. Le préfixe du flow préféré n'en fait pas partie |
@@ -262,21 +262,21 @@ Un réglage retiré de la graine garde sa valeur en base ; `~` le remet à son d
 
 ## Les variables du dispatcher Symfony
 
-Une variable du Symfony restée dans l'environnement est lue en repli, avec un avertissement, quand ni le fichier ni une variable `DISPATCHER_*` ne fixe la clé :
+Jusqu'à la version 2.0, une variable du Symfony restée dans l'environnement est lue en repli, avec un avertissement qui nomme la clé à fixer, quand ni le fichier ni une variable `DISPATCHER_*` ne fixe la clé. Une variable que le fichier cite par `${VAR}` lui appartient. Une variable du Symfony qu'une clé fixée rend inutile est signalée aussi.
 
 | Variable du Symfony | Clé |
 | --- | --- |
-| `BASE_URL` (ou `BASE_PATH` et `SERVER_NAME`) | `server.base_url` |
+| `BASE_URL` (ou `BASE_PATH` et `SERVER_NAME`) | `server.base_url` : un `BASE_URL` absolu ; sinon un `BASE_PATH` absolu ; sinon `SERVER_NAME`, une seule adresse `http(s)://`, suivie du chemin `BASE_PATH` |
 | `COOKIE_PATH` | `server.cookie_path` |
-| `TRUSTED_PROXIES` | `server.trusted_proxies` |
+| `TRUSTED_PROXIES` | `server.trusted_proxies` (`REMOTE_ADDR` est retiré, et refusé seul ; `PRIVATE_SUBNETS` vaut les réseaux privés) |
 | `HYDRA_ADMIN_BASE_URL` | `hydra.admin_url` |
-| `HYDRA_HTTP_MAX_DURATION` | `hydra.timeout` |
+| `HYDRA_HTTP_MAX_DURATION` | `hydra.timeout`, en secondes |
 | `HYDRA_ADMIN_AUTHORIZED_HOSTS` | `security.admin_authorized_hosts` (pas l'API émulée, à déclarer à part) |
 | `REDIS_DSN` | `state.redis_dsn` (ses options propres à Symfony sont refusées) |
 | `DATABASE_URL` | `store.dsn` |
 | `OAUTH2_PRIVATE_KEY`, `OAUTH2_PUBLIC_KEY`, `OAUTH2_TOKEN_TTL` | `admin.api.private_key`, `.public_key`, `.token_ttl` |
 | `ADMIN_UI_ENABLED` | `admin.ui.enabled` |
-| `WEBHOOK_PROCESS_TIMEOUT` | `webhooks.process_timeout` |
-| `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | `observability.sentry.*` |
+| `WEBHOOK_PROCESS_TIMEOUT` | `webhooks.process_timeout`, en secondes |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | `observability.sentry.*` (`sample_rate` vaut 1 par défaut, là où le Symfony envoyait 0,25 des erreurs) |
 
 Sans équivalent : `OAUTH2_ADMIN_CLIENT_ID` et `OAUTH2_ADMIN_CLIENT_SECRET` (il n'y a plus de client implicite de l'API : le déclarer dans `oauth2_clients`), `DEFAULT_LOCALE` et `APP_LOCALES` (les réglages `default_locale` et `supported_locales`). Les variables de PHP, de FrankenPHP ou de Caddy ne veulent rien dire ici, et sont signalées une fois.

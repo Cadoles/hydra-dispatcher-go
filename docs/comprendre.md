@@ -115,7 +115,7 @@ C'est au mieux : une app qui ne répond pas arrête la chaîne côté navigateur
 
 ## Les webhooks
 
-Deux URL optionnelles, appelées juste avant d'accepter auprès de Hydra : à l'accept du login, et à l'accept du consent. Le webhook reçoit ce que le dispatcher va envoyer (le subject, l'acr, l'amr, le contexte ; les claims du consent) et peut le modifier. Les appels sont signés (`X-Dispatcher-Signature`, un HMAC par la clé `secrets.webhook_signing_key`). Un webhook en échec arrête la connexion sur une page d'erreur, que l'usager peut recharger. Un portail s'en sert par exemple pour compléter les claims avec ses propres données.
+Deux URL optionnelles, appelées juste avant d'accepter auprès de Hydra : à l'accept du login, et à l'accept du consent. Le webhook reçoit ce que le dispatcher va envoyer (le subject, l'acr, l'amr, le contexte ; les claims du consent) et peut le modifier. Les appels sont signés (`X-Dispatcher-Signature`, un HMAC par la clé `secrets.webhook_signing_key`). Un webhook en échec arrête la connexion sur une page d'erreur, que l'usager peut recharger. Un portail s'en sert par exemple pour compléter les claims avec ses propres données. Le protocole est décrit dans `webhooks.md`.
 
 ## La vérification préalable d'une étape
 

@@ -8,7 +8,7 @@
 # registry (npm view @scalar/api-reference@<version> dist.integrity), the sha256
 # the one this script says when it differs; then open /admin/v1/docs and read
 # the Issues panel for a violation of the CSP, and the page for a button of
-# Scalar's services, before merging (README.md).
+# Scalar's services, before merging (CONTRIBUTING.md).
 set -eu
 
 SCALAR_VERSION=1.76.0 # renovate: datasource=npm depName=@scalar/api-reference

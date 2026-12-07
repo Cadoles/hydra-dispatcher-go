@@ -26,7 +26,7 @@ import (
 // which the fixtures of tools/flowfixtures cannot replay: no admin answer shows
 // a session cookie gone, a back-channel sent, a skip that stops. Played against
 // throwaway Hydras on Postgres, on ports of their own, never the stack's: the
-// foreign keys of HLO-11 and HLO-15 are the database's. The README gives the
+// foreign keys of HLO-11 and HLO-15 are the database's. CONTRIBUTING.md gives the
 // commands.
 const (
 	// hydraURLsEnv names the instances, comma-separated, each public|admin.
@@ -66,7 +66,7 @@ func instancesOf(t *testing.T, env string) []*hydraInstance {
 	t.Helper()
 	raw := os.Getenv(env)
 	if raw == "" {
-		t.Fatal("the integration tag needs " + env + ": public|admin URLs, comma-separated, of a Hydra 2.1.2, 2.2.0 and 2.3.0 on Postgres (README)")
+		t.Fatal("the integration tag needs " + env + ": public|admin URLs, comma-separated, of a Hydra 2.1.2, 2.2.0 and 2.3.0 on Postgres (CONTRIBUTING.md)")
 	}
 	bc := newBackChannel(t)
 	httpc := &http.Client{

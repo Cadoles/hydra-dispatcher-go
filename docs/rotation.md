@@ -65,7 +65,7 @@ Les clients de l'API redemandent un jeton comme d'habitude : rien ne change pour
 
 ## `secrets.webhook_signing_key`
 
-Le dispatcher ne fait que signer : c'est le récepteur qui vérifie (`X-Dispatcher-Signature`, voir le README). Il n'y a pas de clés précédentes. La rotation se fait donc côté récepteurs :
+Le dispatcher ne fait que signer : c'est le récepteur qui vérifie (`X-Dispatcher-Signature`, voir `webhooks.md`). Il n'y a pas de clés précédentes. La rotation se fait donc côté récepteurs :
 
 1. **Le récepteur** accepte l'ancienne et la nouvelle clé.
 2. **Le dispatcher** passe à la nouvelle clé.
