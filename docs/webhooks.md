@@ -1,68 +1,68 @@
-# Les webhooks
+# Webhooks
 
-Deux réglages de la graine nomment chacun un webhook, appelé juste avant d'accepter auprès de Hydra :
+Two settings of the seed each name a webhook, called just before accepting at Hydra:
 
-- `login_accept_webhook_url`, avant l'accept du login (celui de la dernière étape, ou celui d'un skip) ;
-- `consent_accept_webhook_url`, avant l'accept du consent.
+- `login_accept_webhook_url`, before the login accept (the last step's, or a skip's);
+- `consent_accept_webhook_url`, before the consent accept.
 
-Vide, pas d'appel. Le webhook reçoit ce que le dispatcher va envoyer à Hydra et peut le modifier (`overview.md`, « Les webhooks »).
+Empty, no call. The webhook receives what the dispatcher is about to send to Hydra and can modify it (`overview.md`, "Webhooks").
 
-## Trois formes
+## Three forms
 
-Celles du dispatcher Symfony :
+Those of the Symfony dispatcher:
 
-- **une URL `https://`** (ou `http://` avec `tls.allow_http`) : un `POST` en JSON, signé ;
-- **une URL `file://`** : le programme, lancé sans argument ;
-- **sans schéma**, une ligne de commande, découpée sur les espaces (les guillemets doubles les protègent) et lancée sans shell.
+- **an `https://` URL** (or `http://` with `tls.allow_http`): a `POST` of JSON, signed;
+- **a `file://` URL**: the program, run without arguments;
+- **without a scheme**, a command line, split on spaces (double quotes protect them) and run without a shell.
 
-L'image contient un shell (busybox) et jq : un script qui commence par `#!/bin/sh` tourne, jq seul aussi (`jq -c -f /etc/dispatcher/webhooks/login.jq`). Elle n'a pas de gestionnaire de paquets. Un autre outil se copie dans une image construite à partir de celle-ci (`COPY --from=`), en binaire statique ou avec ses bibliothèques.
+The image contains a shell (busybox) and jq: a script that starts with `#!/bin/sh` runs, and so does jq alone (`jq -c -f /etc/dispatcher/webhooks/login.jq`). It has no package manager. Another tool is copied into an image built from this one (`COPY --from=`), as a static binary or with its libraries.
 
-## Ils doivent être idempotents
+## They must be idempotent
 
-Un skip les rappelle sur ce que le cookie `dispatcher_remember` a gardé, qui est déjà passé par eux. Un webhook qui ajoute un groupe ou un préfixe l'ajouterait donc à chaque skip. Un rechargement après un échec les rappelle aussi.
+A skip calls them again on what the cookie `dispatcher_remember` kept, which has already gone through them. A webhook that adds a group or a prefix would therefore add it at each skip. A reload after a failure calls them again too.
 
-## Par HTTP
+## Over HTTP
 
-- `secrets.webhook_signing_key` est requise.
-- Le délai est de 5 s. Ni proxy de l'environnement, ni redirection suivie.
-- Une connexion inactive est fermée après 30 s, comme vers Hydra, sous le délai des répartiteurs courants ; en HTTP/2, une connexion silencieuse est sondée par un ping.
-- `webhooks.ca_file` remplace les autorités du système.
+- `secrets.webhook_signing_key` is required.
+- The timeout is 5 s. No proxy from the environment, no redirect followed.
+- An idle connection is closed after 30 s, as towards Hydra, below the idle timeout of common load balancers; over HTTP/2, a silent connection is probed with a ping.
+- `webhooks.ca_file` replaces the system's authorities.
 
-Chaque appel est signé :
+Each call is signed:
 
 ```
-X-Dispatcher-Timestamp: <secondes Unix>
-X-Dispatcher-Signature: hex(HMAC-SHA256(clé, timestamp + "." + corps))
+X-Dispatcher-Timestamp: <Unix seconds>
+X-Dispatcher-Signature: hex(HMAC-SHA256(key, timestamp + "." + body))
 ```
 
-Le récepteur doit refuser une signature qui ne se vérifie pas, et un timestamp de plus de 5 minutes. Pour changer la clé : `rotation.md`.
+The receiver must refuse a signature that does not verify, and a timestamp more than 5 minutes old. To change the key: `rotation.md`.
 
-## Par un programme
+## As a program
 
-- Il reçoit la requête suivie d'un saut de ligne sur son entrée standard, répond sur sa sortie standard et sort avec le code 0.
-- Il a `webhooks.process_timeout` pour le faire (5 s par défaut) ; au plus `webhooks.max_processes` tournent à la fois (32).
-- Il tourne dans son propre groupe de processus, tué à sa fin comme au délai dépassé : ce qu'il laisse derrière lui meurt avec lui, un démon compris. Dans l'image, `tini` est le PID 1 et récolte les orphelins ; une image dérivée qui s'en passe se lance avec `docker run --init`.
-- Il ne voit de l'environnement que `PATH`, `HOME`, `LANG`, `LC_ALL` et `TZ`. Il peut pourtant lire celui du dispatcher dans `/proc/1/environ` : c'est pourquoi un secret donné par une variable d'environnement est signalé au démarrage (`configuration.md`, « Comment elle se lit »).
-- Ce qu'il écrit sur sa sortie d'erreur est perdu.
-- Une sortie standard vide ne change rien.
+- It receives the request followed by a newline on its standard input, answers on its standard output and exits with code 0.
+- It has `webhooks.process_timeout` to do so (5 s by default); at most `webhooks.max_processes` run at a time (32).
+- It runs in its own process group, killed when it ends as when it times out: whatever it leaves behind dies with it, a daemon included. In the image, `tini` is PID 1 and reaps the orphans; a derived image that does without it is started with `docker run --init`.
+- It sees only `PATH`, `HOME`, `LANG`, `LC_ALL` and `TZ` of the environment. It can still read the dispatcher's environment in `/proc/1/environ`: that is why a secret given by an environment variable is warned about at startup (`configuration.md`, "How it is read").
+- What it writes on its standard error is lost.
+- An empty standard output changes nothing.
 
-## Ce qu'ils reçoivent et peuvent répondre
+## What they receive and can answer
 
-| Webhook | Reçoit | Peut répondre |
+| Webhook | Receives | Can answer |
 | --- | --- | --- |
 | login | `challenge`, `subject`, `acr`, `amr`, `context`, `remember`, `remember_for`, `browser` (`ip`, `user-agent`), `client` (`client_id`, `client_name`, `logo_uri`, `tos_uri`, `policy_uri`) | `subject`, `acr`, `amr`, `context`, `remember`, `remember_for` |
-| consent | `challenge`, `subject`, `acr`, `amr`, `context` (celui du login), `grant_scope`, `grant_access_token_audience`, `access_token`, `id_token`, `browser`, `client` | `grant_scope`, `grant_access_token_audience`, `access_token`, `id_token` |
+| consent | `challenge`, `subject`, `acr`, `amr`, `context` (the login's), `grant_scope`, `grant_access_token_audience`, `access_token`, `id_token`, `browser`, `client` | `grant_scope`, `grant_access_token_audience`, `access_token`, `id_token` |
 
-Le `challenge` est celui de Hydra, d'environ 1,5 Ko depuis Hydra 2.2 : ne pas en vérifier le format.
+The `challenge` is Hydra's, about 1.5 KB since Hydra 2.2: do not check its format.
 
-Des scopes ou des audiences que le webhook de consent élargit empêchent le skip de la connexion suivante, qui doit demander les mêmes.
+Scopes or audiences that the consent webhook widens prevent the skip at the next sign-in, which must ask for the same ones.
 
-## La réponse
+## The answer
 
-- Un membre absent reste tel quel ; un membre inconnu est ignoré.
-- `null` retire `acr`, `remember` ou `remember_for`, et vide `context`.
-- `[]` vaut un `context`, un `access_token` ou un `id_token` vide, ou une réponse vide.
-- Par HTTP : un statut 200 et `application/json`.
-- 1 Mio au plus, par HTTP comme sur la sortie standard.
+- An absent member stays as it was; an unknown member is ignored.
+- `null` removes `acr`, `remember` or `remember_for`, and empties `context`.
+- `[]` stands for an empty `context`, `access_token` or `id_token`, or an empty answer.
+- Over HTTP: status 200 and `application/json`.
+- 1 MiB at most, over HTTP as on standard output.
 
-Toute autre réponse arrête la connexion : un autre statut, un type faux, une liste non vide, un `subject` vide. L'usager voit la page E1006 ; rien n'est refusé auprès de Hydra, et un rechargement rappelle le webhook. La ligne `webhook.failed` du journal nomme l'hôte ou le programme, le statut ou le code de sortie, et le membre fautif, jamais une valeur.
+Any other answer stops the sign-in: another status, a wrong type, a non-empty list, an empty `subject`. The user sees page E1006; nothing is rejected at Hydra, and a reload calls the webhook again. The log line `webhook.failed` names the host or the program, the status or the exit code, and the faulty member, never a value.

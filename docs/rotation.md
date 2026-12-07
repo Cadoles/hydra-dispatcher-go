@@ -1,117 +1,117 @@
-# Faire tourner les clés
+# Rotating the keys
 
-Ce document dit comment changer chaque clé et chaque certificat du dispatcher sans coupure, et quoi faire en cas de fuite. Il suppose lu `configuration.md` (la section `secrets`).
+This document says how to change each key and each certificate of the dispatcher without an outage, and what to do after a leak. It assumes `configuration.md` has been read (the `secrets` section).
 
-## Le principe
+## The principle
 
-Une clé que le dispatcher relit est un **trousseau** : une clé active, qui chiffre ou signe, et des **précédentes**, qui ne font que déchiffrer ou vérifier. Avec plusieurs instances, une rotation se fait donc en trois déploiements, pour qu'aucune instance ne reçoive ce qu'elle ne sait pas lire :
+A key the dispatcher reads back is a **keyring**: an active key, which encrypts or signs, and **previous** keys, which only decrypt or verify. With several instances, a rotation therefore takes three deployments, so that no instance receives what it cannot read:
 
-1. **Distribuer** : ajouter la nouvelle clé aux précédentes, partout. Toutes les instances savent la lire ; aucune ne s'en sert encore.
-2. **Promouvoir** : la nouvelle clé devient l'active, l'ancienne passe dans les précédentes. Une instance pas encore redéployée lit quand même ce que les autres écrivent, grâce à l'étape 1.
-3. **Retirer** l'ancienne clé, une fois que plus rien de ce qu'elle a scellé ne sert.
+1. **Distribute**: add the new key to the previous ones, everywhere. Every instance can read it; none uses it yet.
+2. **Promote**: the new key becomes the active one, the old one moves to the previous ones. An instance not yet redeployed still reads what the others write, thanks to step 1.
+3. **Remove** the old key, once nothing it sealed is in use any more.
 
-Une clé se génère par `openssl rand -hex 32`. Chacune peut se donner par un fichier (`_file`), les précédentes une par ligne.
+A key is generated with `openssl rand -hex 32`. Each one can be given by a file (`_file`), the previous ones one per line.
 
-| Clé | Protège | Précédentes | Retirer l'ancienne après |
+| Key | Protects | Previous keys | Remove the old one after |
 | --- | --- | --- | --- |
-| `secrets.cookie_key` | les cookies : la mémoire du skip, la session de l'admin, l'appareil de la vérification préalable | `secrets.cookie_keys_previous` | `login_remember_for` (24 h par défaut) ; voir plus bas pour l'appareil |
-| `secrets.challenge_key` | les challenges émis aux apps, le marqueur du skip, les challenges de déconnexion | `secrets.challenge_keys_previous` | `challenge_ttl` (1 h) et `hydra.login_consent_ttl` (30 min), le plus long |
-| `secrets.encryption_key` | les valeurs secrètes de la configuration en base | `secrets.encryption_keys_previous` | `secrets rekey`, puis `secrets status` sans valeur sous l'ancienne |
-| `admin.api.private_key` | les jetons de l'API d'administration | `admin.api.public_keys_previous` (les clés publiques) | `admin.api.token_ttl` (15 min) |
-| `secrets.webhook_signing_key` | la signature des webhooks | aucune : les récepteurs acceptent les deux | quand les récepteurs n'acceptent plus que la nouvelle |
-| `secrets.audit_key` | les pseudonymes des subjects dans l'audit | aucune | sans objet : les pseudonymes changent |
-| `skip_check_key` (par app) | la vérification préalable d'une app | aucune | dans le même mouvement que l'app |
-| `hydra.system_secrets` | le déchiffrement des challenges de Hydra | la liste elle-même | avec Hydra, `hydra.login_consent_ttl` après |
+| `secrets.cookie_key` | the cookies: the skip memory, the admin session, the pre-check's device | `secrets.cookie_keys_previous` | `login_remember_for` (24 h by default); see below for the device |
+| `secrets.challenge_key` | the challenges issued to the apps, the skip marker, the logout challenges | `secrets.challenge_keys_previous` | `challenge_ttl` (1 h) and `hydra.login_consent_ttl` (30 min), whichever is longer |
+| `secrets.encryption_key` | the configuration's secret values in the database | `secrets.encryption_keys_previous` | `secrets rekey`, then `secrets status` with no value under the old one |
+| `admin.api.private_key` | the admin API's tokens | `admin.api.public_keys_previous` (the public keys) | `admin.api.token_ttl` (15 min) |
+| `secrets.webhook_signing_key` | the webhooks' signature | none: the receivers accept both | when the receivers accept only the new one |
+| `secrets.audit_key` | the subjects' pseudonyms in the audit | none | not applicable: the pseudonyms change |
+| `skip_check_key` (per app) | an app's pre-check | none | in the same move as the app |
+| `hydra.system_secrets` | decrypting Hydra's challenges | the list itself | with Hydra, `hydra.login_consent_ttl` after |
 
 ## `secrets.cookie_key`
 
-Les trois étapes du principe, avec `secrets.cookie_keys_previous`.
+The three steps of the principle, with `secrets.cookie_keys_previous`.
 
-Un cookie scellé par une clé retirée devient illisible ; il n'est pas rescellé par la nouvelle clé quand il est lu. Selon le cookie :
+A cookie sealed by a removed key becomes unreadable; it is not resealed with the new key when it is read. Depending on the cookie:
 
-- **la mémoire du skip** : le skip est ignoré, l'usager se reconnecte une fois ;
-- **la session de l'admin** : il faut se reconnecter aux écrans ;
-- **l'appareil de la vérification préalable**, qui vit 400 jours : le navigateur reçoit un nouvel appareil, et l'app redemande son facteur une fois, puis s'en souvient de nouveau.
+- **the skip memory**: the skip is ignored, the user signs in again once;
+- **the admin session**: the user has to sign in to the screens again;
+- **the pre-check's device**, which lives 400 days: the browser receives a new device, and the app asks for its factor once, then remembers it again.
 
-Garder l'ancienne clé `login_remember_for` suffit pour la mémoire du skip. Pour ne pas redemander le facteur sur les appareils de confiance, il faudrait la garder aussi longtemps qu'ils durent chez l'app : c'est un choix. Une rotation pour fuite, elle, retire l'ancienne clé tout de suite.
+Keeping the old key for `login_remember_for` is enough for the skip memory. Not to ask for the factor again on trusted devices, it would have to be kept as long as they last at the app: that is a choice. A rotation after a leak removes the old key at once.
 
 ## `secrets.challenge_key`
 
-Les trois étapes, avec `secrets.challenge_keys_previous`. Retirer l'ancienne clé une fois passés `challenge_ttl` et `hydra.login_consent_ttl` : une connexion commencée avant la rotation ne vit pas plus longtemps. Une connexion encore en cours, dont le challenge d'étape a été signé par une clé retirée, échoue, et l'usager recommence.
+The three steps, with `secrets.challenge_keys_previous`. Remove the old key once `challenge_ttl` and `hydra.login_consent_ttl` have passed: a sign-in started before the rotation does not live longer. A sign-in still in progress whose step challenge was signed by a removed key fails, and the user starts again.
 
-**Sans `secrets.audit_key`**, les pseudonymes de l'audit sont dérivés de `challenge_key` : sa rotation les change. Poser une `audit_key` avant la première rotation garde les pseudonymes stables.
+**Without `secrets.audit_key`**, the audit's pseudonyms are derived from `challenge_key`: its rotation changes them. Setting an `audit_key` before the first rotation keeps the pseudonyms stable.
 
 ## `secrets.encryption_key`
 
-Elle chiffre en base les valeurs secrètes de la configuration : le `client_secret` du SSO de l'admin, les `skip_check_key` des apps. Ces valeurs ne vivent pas : il faut les rechiffrer avant de retirer l'ancienne clé. On le fait en quatre étapes :
+It encrypts the configuration's secret values in the database: the `client_secret` of the admin's SSO, the apps' `skip_check_key`. These values do not expire: they must be re-encrypted before the old key is removed. This takes four steps:
 
-1. **Distribuer** : la nouvelle clé dans `secrets.encryption_keys_previous`, partout.
-2. **Promouvoir** : la nouvelle devient `secrets.encryption_key`, l'ancienne passe dans les précédentes. Les écritures suivantes utilisent la nouvelle.
-3. **Rechiffrer** : `hydra-dispatcher secrets rekey` rechiffre par la nouvelle clé, en une transaction, tout ce qu'une précédente avait chiffré. La commande peut se rejouer sans risque.
-4. **Vérifier, puis retirer** : `hydra-dispatcher secrets status` liste chaque valeur chiffrée et sa clé. Il finit en code 1 si l'une d'elles n'est tenue par aucune clé de la configuration. La métrique `hydra_dispatcher_encrypted_values{kid}` compte les valeurs par clé. Quand plus aucune valeur n'est sous l'ancienne clé, la retirer.
+1. **Distribute**: the new key in `secrets.encryption_keys_previous`, everywhere.
+2. **Promote**: the new one becomes `secrets.encryption_key`, the old one moves to the previous ones. Later writes use the new one.
+3. **Re-encrypt**: `hydra-dispatcher secrets rekey` re-encrypts with the new key, in one transaction, everything a previous key had encrypted. The command can be run again safely.
+4. **Check, then remove**: `hydra-dispatcher secrets status` lists each encrypted value and its key. It exits with code 1 if one of them is held by no key of the configuration. The metric `hydra_dispatcher_encrypted_values{kid}` counts the values per key. When no value is left under the old key, remove it.
 
-**Ne jamais retirer une clé sous laquelle une valeur est encore chiffrée** : la configuration devient illisible, et une instance qui démarre s'arrête sur l'erreur.
+**Never remove a key under which a value is still encrypted**: the configuration becomes unreadable, and an instance that starts stops on the error.
 
 ## `admin.api.private_key`
 
-La paire qui signe les jetons de l'API d'administration. Chaque jeton porte le `kid` de sa clé : les 16 premiers caractères hexadécimaux du SHA-256 de la clé publique.
+The pair that signs the admin API's tokens. Each token carries the `kid` of its key: the first 16 hexadecimal characters of the SHA-256 of the public key.
 
-1. **Générer** une paire : EC P-256, ou RSA de 2048 bits au moins.
-2. **Distribuer** la nouvelle clé publique dans `admin.api.public_keys_previous`, partout : toutes les instances accepteront les jetons qu'elle signera.
-3. **Promouvoir** : la nouvelle paire dans `admin.api.private_key` et `admin.api.public_key`, l'ancienne clé publique dans `public_keys_previous`.
-4. **Retirer** l'ancienne clé publique après `admin.api.token_ttl` : les jetons qu'elle a signés ont expiré.
+1. **Generate** a pair: EC P-256, or RSA of at least 2048 bits.
+2. **Distribute** the new public key in `admin.api.public_keys_previous`, everywhere: every instance will accept the tokens it signs.
+3. **Promote**: the new pair in `admin.api.private_key` and `admin.api.public_key`, the old public key in `public_keys_previous`.
+4. **Remove** the old public key after `admin.api.token_ttl`: the tokens it signed have expired.
 
-Les clients de l'API redemandent un jeton comme d'habitude : rien ne change pour eux.
+The API clients request a token again as usual: nothing changes for them.
 
 ## `secrets.webhook_signing_key`
 
-Le dispatcher ne fait que signer : c'est le récepteur qui vérifie (`X-Dispatcher-Signature`, voir `webhooks.md`). Il n'y a pas de clés précédentes. La rotation se fait donc côté récepteurs :
+The dispatcher only signs: the receiver verifies (`X-Dispatcher-Signature`, see `webhooks.md`). There are no previous keys. The rotation therefore happens on the receivers' side:
 
-1. **Le récepteur** accepte l'ancienne et la nouvelle clé.
-2. **Le dispatcher** passe à la nouvelle clé.
-3. **Le récepteur** n'accepte plus que la nouvelle.
+1. **The receiver** accepts the old and the new key.
+2. **The dispatcher** moves to the new key.
+3. **The receiver** accepts only the new one.
 
-Un récepteur qui ne vérifie pas la signature n'a rien à faire : seul le dispatcher change.
+A receiver that does not verify the signature has nothing to do: only the dispatcher changes.
 
-## `skip_check_key`, la clé de la vérification préalable
+## `skip_check_key`, the pre-check key
 
-Une clé par app, partagée avec elle : le dispatcher signe sa question, l'app signe sa réponse. Elle est chiffrée en base, et se change :
+One key per app, shared with it: the dispatcher signs its question, the app signs its answer. It is encrypted in the database, and is changed:
 
-- côté dispatcher, par l'écran de l'app, par l'API (`PUT /admin/v1/apps/{id}`), ou par la graine (`skip_check_key`, puis `bootstrap -force`) ;
-- côté app : selon l'app (`SKIPCHECK_APP_KEY` pour l'app de référence).
+- on the dispatcher's side, through the app's screen, through the API (`PUT /admin/v1/apps/{id}`), or through the seed (`skip_check_key`, then `bootstrap -force`);
+- on the app's side: depending on the app (`SKIPCHECK_APP_KEY` for the reference app).
 
-Il n'y a pas de clés précédentes. Changer les deux côtés au plus près l'un de l'autre. Entre les deux changements, les signatures ne correspondent plus : la vérification échoue, l'étape se joue normalement, et le facteur est demandé. Rien n'est accordé à tort. `step_skips_total{result}` montre ces échecs.
+There are no previous keys. Change both sides as close together as possible. Between the two changes, the signatures no longer match: the pre-check fails, the step runs normally, and the factor is asked for. Nothing is wrongly granted. `step_skips_total{result}` shows these failures.
 
 ## `secrets.audit_key`
 
-Elle pseudonymise les subjects du journal d'audit, sans clés précédentes. La changer change tous les pseudonymes à partir de ce moment : un SIEM ne relie plus les lignes d'avant à celles d'après. À planifier avec ses utilisateurs.
+It pseudonymizes the subjects of the audit log, without previous keys. Changing it changes every pseudonym from that moment on: a SIEM no longer links the lines from before to those after. Plan it with its users.
 
-## `hydra.system_secrets`, les secrets de Hydra
+## `hydra.system_secrets`, Hydra's secrets
 
-Avec Hydra 2.2 et plus, le dispatcher déchiffre les challenges avec les `secrets.system` de Hydra : la même liste, dans le même ordre. Elle suit la rotation de Hydra.
+With Hydra 2.2 and later, the dispatcher decrypts the challenges with Hydra's `secrets.system`: the same list, in the same order. It follows Hydra's rotation.
 
-1. **Hydra** : la nouvelle clé en tête de `secrets.system`, l'ancienne en second. **Le dispatcher** : la même liste, déployée au même moment.
-2. Après `hydra.login_consent_ttl`, retirer l'ancienne clé des deux côtés.
+1. **Hydra**: the new key at the head of `secrets.system`, the old one second. **The dispatcher**: the same list, deployed at the same time.
+2. After `hydra.login_consent_ttl`, remove the old key on both sides.
 
-Rien ne casse si le dispatcher n'a pas encore la bonne liste : un challenge qu'il ne sait pas déchiffrer passe par l'admin de Hydra, au prix d'un appel. L'alerte `HydraDispatcherDecryptErrors` le signale. En revanche, Hydra lui-même refuse (404) un challenge scellé par un secret qu'il a retiré de sa liste : l'usager reçoit E1001. D'où l'ancienne clé gardée en second, le temps d'une demande.
+Nothing breaks if the dispatcher does not have the right list yet: a challenge it cannot decrypt goes through Hydra's admin API, at the cost of a call. The alert `HydraDispatcherDecryptErrors` reports it. On the other hand, Hydra itself refuses (404) a challenge sealed by a secret it removed from its list: the user gets E1001. Hence the old key kept second, for the lifetime of a request.
 
-## Les certificats
+## Certificates
 
-- **L'autorité de Hydra** (`tls.ca_file`) et **celle des webhooks et des apps de vérification** (`webhooks.ca_file`) remplacent les autorités du système pour ces cibles. Pour changer d'autorité, mettre l'ancienne et la nouvelle dans le fichier (plusieurs certificats PEM à la suite), redéployer, changer les certificats des cibles, puis retirer l'ancienne. Un certificat renouvelé par la même autorité ne demande rien.
-- **L'épinglage** (`tls.pinned_spki_sha256`) n'est pas encore pris en charge.
+- **Hydra's authority** (`tls.ca_file`) and **that of the webhooks and the pre-check apps** (`webhooks.ca_file`) replace the system's authorities for these targets. To change authority, put the old and the new one in the file (several PEM certificates one after the other), redeploy, change the targets' certificates, then remove the old one. A certificate renewed by the same authority needs nothing.
+- **Pinning** (`tls.pinned_spki_sha256`) is not supported yet.
 
-## Les autres secrets
+## Other secrets
 
-- **La base et Redis** : leur mot de passe est dans `store.dsn` et `state.redis_dsn` (ou leurs `_file`), lus au démarrage. Changer le mot de passe côté serveur en gardant l'ancien valide, redéployer le dispatcher, puis retirer l'ancien.
-- **Les comptes de l'admin** : `hydra-dispatcher admin update <nom> -password-stdin`, ou l'écran du compte.
-- **Les clients de l'API d'administration** : `hydra-dispatcher client update <id> -new-secret`, ou l'écran. Le nouveau secret n'est affiché qu'une fois.
-- **Les clients de Hydra** : leur secret se change dans l'écran des clients de Hydra. L'écran signale ceux qui ont dépassé `admin.client_secret_max_age`.
+- **The database and Redis**: their password is in `store.dsn` and `state.redis_dsn` (or their `_file`), read at startup. Change the password on the server while keeping the old one valid, redeploy the dispatcher, then remove the old one.
+- **Admin accounts**: `hydra-dispatcher admin update <name> -password-stdin`, or the account's screen.
+- **Admin API clients**: `hydra-dispatcher client update <id> -new-secret`, or the screen. The new secret is shown only once.
+- **Hydra's clients**: their secret is changed in the Hydra clients screen. The screen flags those past `admin.client_secret_max_age`.
 
-## En cas de fuite
+## After a leak
 
-Aller vite plutôt que sans accroc :
+Go fast rather than smoothly:
 
-- **`cookie_key`, `challenge_key`** : promouvoir la nouvelle clé et retirer l'ancienne dans le même déploiement. Les usagers en pleine connexion recommencent, ceux qui avaient un skip se reconnectent une fois.
-- **`encryption_key`** : fusionner les étapes 1 et 2. Le temps du déploiement, une instance pas encore redéployée ne lit plus ce qui est chiffré sous la nouvelle clé : elle garde sa configuration d'avant, refuse les écritures de l'admin (422 ou 500, le message nomme la clé manquante), et ne redémarrerait pas. Lancer `secrets rekey` une fois toutes les instances redéployées, vérifier par `secrets status`, puis retirer l'ancienne clé. Changer aussi les secrets qu'elle protégeait : le `client_secret` du SSO de l'admin chez le fournisseur, les `skip_check_key` avec leurs apps.
-- **`admin.api.private_key`** : nouvelle paire, sans garder l'ancienne clé publique. Les jetons en cours sont refusés, et les clients en redemandent.
-- **`webhook_signing_key`, `skip_check_key`** : changer les deux côtés tout de suite. Pendant l'écart, les webhooks échouent (E1006) ou les étapes se jouent.
+- **`cookie_key`, `challenge_key`**: promote the new key and remove the old one in the same deployment. Users in the middle of a sign-in start again, those who had a skip sign in again once.
+- **`encryption_key`**: merge steps 1 and 2. During the deployment, an instance not yet redeployed can no longer read what is encrypted under the new key: it keeps its previous configuration, refuses the admin's writes (422 or 500, the message names the missing key), and would not restart. Run `secrets rekey` once every instance is redeployed, check with `secrets status`, then remove the old key. Also change the secrets it protected: the `client_secret` of the admin's SSO at the provider, the `skip_check_key` with their apps.
+- **`admin.api.private_key`**: a new pair, without keeping the old public key. Tokens in use are refused, and the clients request new ones.
+- **`webhook_signing_key`, `skip_check_key`**: change both sides at once. During the gap, the webhooks fail (E1006) or the steps run.

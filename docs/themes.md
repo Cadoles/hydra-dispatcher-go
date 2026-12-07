@@ -1,53 +1,53 @@
-# Thèmes des pages
+# Page themes
 
-Un thème habille les pages que le dispatcher montre aux utilisateurs : le choix du mode de connexion, l'écran de consent, la page d'erreur et la confirmation de logout. L'administration n'est pas thématisable. Ce guide décrit le contrat des pages, version `api: 1`. Un prompt pour faire générer un thème est dans `docs/theme-prompt.md` ; un thème complet en Tailwind, dans `examples/theme-demo`.
+A theme dresses the pages the dispatcher shows to users: the choice of the way to sign in, the consent screen, the error page and the logout confirmation. The administration cannot be themed. This guide describes the pages' contract, version `api: 1`. A prompt to have a theme generated is in `docs/theme-prompt.md`; a complete theme in Tailwind, in `examples/theme-demo`.
 
-## Ce qu'est un thème
+## What a theme is
 
-Un répertoire, que `ui.theme_dir` désigne, posé fichier par fichier sur le thème embarqué dans le binaire : ce que le thème fournit remplace le fichier de même chemin, le reste est celui par défaut.
+A directory, which `ui.theme_dir` designates, laid file by file over the theme embedded in the binary: what the theme provides replaces the file with the same path, the rest is the default.
 
 ```
-theme.yaml                          obligatoire : name, version, api: 1
+theme.yaml                          required: name, version, api: 1
 templates/
-  layout.html.tmpl                  squelette : blocs title, head, header, content, footer
-  select.html.tmpl                  choix du mode de connexion
-  consent.html.tmpl                 écran de consent
-  error.html.tmpl                   page d'erreur
-  logout.html.tmpl                  confirmation, refus et suites du logout
-  partials/client_header.html.tmpl  logo et nom du client OAuth2
-  partials/flow_card.html.tmpl      une carte de mode de connexion
+  layout.html.tmpl                  skeleton: blocks title, head, header, content, footer
+  select.html.tmpl                  choice of the way to sign in
+  consent.html.tmpl                 consent screen
+  error.html.tmpl                   error page
+  logout.html.tmpl                  logout confirmation, refusal and follow-ups
+  partials/client_header.html.tmpl  the OAuth2 client's logo and name
+  partials/flow_card.html.tmpl      one card for a way to sign in
   partials/locale_switcher.html.tmpl
-  partials/csrf.html.tmpl           le jeton CSRF des formulaires
-  partials/<autre>.html.tmpl        un partiel ajouté, que vos gabarits appellent
+  partials/csrf.html.tmpl           the forms' CSRF token
+  partials/<other>.html.tmpl        an added partial, which your templates call
 static/
-  theme.css                         chargé après le CSS de base ; vide par défaut
-  theme.js                          facultatif, chargé en defer s'il existe
+  theme.css                         loaded after the base CSS; empty by default
+  theme.js                          optional, loaded with defer if it exists
   images/, fonts/, flags/<locale>.svg
 translations/
-  <locale>.json                     textes changés, ou une locale entière
+  <locale>.json                     changed texts, or a whole locale
 ```
 
-`theme.yaml` :
+`theme.yaml`:
 
 ```yaml
-name: mon-theme
+name: my-theme
 version: 1.0.0
 api: 1
 ```
 
-Le dispatcher lit le thème au démarrage, une fois, et le refuse, ce qui arrête le démarrage, quand :
+The dispatcher reads the theme at startup, once, and refuses it, which stops the startup, when:
 
-- `theme.yaml` manque, porte une autre clé que `name`, `version` et `api`, ou une `api` qu'il ne prend pas en charge (aujourd'hui, toute autre que 1) ;
-- un fichier de `templates/` n'est ni le layout, ni une page, ni un partiel `templates/partials/*.html.tmpl` : une faute dans un nom laisserait sinon le gabarit embarqué en place sans un mot ;
-- un fichier de `translations/` n'est pas un `<locale>.json` d'une locale en minuscules (`fr`, `de`, `pt-br`), objet plat de textes ;
-- un lien symbolique sort du répertoire (un lien qui y reste est suivi : un volume Kubernetes en est fait) ;
-- le contrôle des pages échoue (plus bas).
+- `theme.yaml` is missing, carries a key other than `name`, `version` and `api`, or an `api` it does not support (today, anything other than 1);
+- a file of `templates/` is neither the layout, nor a page, nor a partial `templates/partials/*.html.tmpl`: a typo in a name would otherwise leave the embedded template in place without a word;
+- a file of `translations/` is not a `<locale>.json` of a lowercase locale (`fr`, `de`, `pt-br`), a flat object of texts;
+- a symbolic link leads out of the directory (a link that stays inside is followed: a Kubernetes volume is made of them);
+- the check of the pages fails (below).
 
-À la racine, seul `theme.yaml` est lu : les sources d'un build (`input.css`, un `build.sh`) peuvent y rester. Sous `/static/`, seuls les fichiers de `static/` sont servis, depuis la mémoire, avec leur empreinte dans l'URL et un cache d'un an.
+At the root, only `theme.yaml` is read: the sources of a build (`input.css`, a `build.sh`) can stay there. Under `/static/`, only the files of `static/` are served, from memory, with their fingerprint in the URL and a one-year cache.
 
-## Commencer petit
+## Starting small
 
-Le CSS de base expose des variables ; un habillage aux couleurs d'un établissement tient dans `static/theme.css` :
+The base CSS exposes variables; dressing the pages in an organization's colours fits in `static/theme.css`:
 
 ```css
 :root {
@@ -59,145 +59,145 @@ Le CSS de base expose des variables ; un habillage aux couleurs d'un établissem
 }
 ```
 
-et le logo dans un partiel, `templates/partials/client_header.html.tmpl` :
+and the logo in a partial, `templates/partials/client_header.html.tmpl`:
 
 ```html
 {{define "client_header"}}<div class="client"><img class="logo" src="{{.Asset "images/logo.svg"}}" alt="">{{if .Client.Name}}<span>{{.Client.Name}}</span>{{end}}</div>{{end}}
 ```
 
-avec `static/images/logo.svg` et le `theme.yaml`. Une police hébergée va dans `static/fonts/`, déclarée par `@font-face` dans `theme.css` avec une URL relative (`url(fonts/inter.woff2)`).
+with `static/images/logo.svg` and the `theme.yaml`. A hosted font goes in `static/fonts/`, declared by `@font-face` in `theme.css` with a relative URL (`url(fonts/inter.woff2)`).
 
-## Développer et vérifier
-
-```sh
-hydra-dispatcher theme check <répertoire>
-```
-
-rend chaque page du thème dans chaque locale, comme `serve` au démarrage, sans configuration ni base : une ligne par problème et le code de retour 1, ou une ligne qui nomme le thème. L'image du dispatcher le fait aussi : `docker run --rm -v "$PWD/mon-theme:/theme:ro" <image> theme check /theme`.
-
-Avec `ui.reload: true`, les pages relisent le thème quand l'un de ses fichiers change, et refont le contrôle : un gabarit, un texte ou une image modifiés s'affichent à la page suivante ; un thème qui échoue donne une 500 dont le texte dit pourquoi. C'est un mode de développement : la configuration le rappelle au démarrage. Dans hydra-dev :
+## Developing and checking
 
 ```sh
-HYDRA_DEV_THEME=../mon-theme HYDRA_DEV_LOCALES=fr,en make up-go
+hydra-dispatcher theme check <directory>
 ```
 
-## Déployer
+renders each page of the theme in each locale, as `serve` does at startup, without a configuration or a database: one line per problem and exit code 1, or one line that names the theme. The dispatcher's image does it too: `docker run --rm -v "$PWD/my-theme:/theme:ro" <image> theme check /theme`.
 
-Dans une image dérivée :
+With `ui.reload: true`, the pages read the theme again when one of its files changes, and run the check again: a modified template, text or image shows on the next page; a failing theme gives a 500 whose text says why. It is a development mode: the configuration reminds you of it at startup. In hydra-dev:
+
+```sh
+HYDRA_DEV_THEME=../my-theme HYDRA_DEV_LOCALES=fr,en make up-go
+```
+
+## Deploying
+
+In a derived image:
 
 ```dockerfile
 FROM ghcr.io/cadoles/hydra-dispatcher-go:<version>
-COPY mon-theme /etc/dispatcher/theme
+COPY my-theme /etc/dispatcher/theme
 ENV DISPATCHER_UI_THEME_DIR=/etc/dispatcher/theme
 ```
 
-ou monté en volume, en lecture seule, avec `ui.theme_dir` (ou `DISPATCHER_UI_THEME_DIR`) qui le désigne. Un `ConfigMap` Kubernetes n'a pas de sous-répertoires : ses clés passent par `items[].path` (`templates/select.html.tmpl`). Au démarrage, le journal écrit `theme.loaded`, avec le répertoire, le nom, la version, l'`api` et les locales du thème.
+or mounted as a read-only volume, with `ui.theme_dir` (or `DISPATCHER_UI_THEME_DIR`) designating it. A Kubernetes `ConfigMap` has no subdirectories: its keys go through `items[].path` (`templates/select.html.tmpl`). At startup, the log writes `theme.loaded`, with the theme's directory, name, version, `api` and locales.
 
-## Gabarits
+## Templates
 
-Les gabarits sont des `html/template` de Go. Chaque page est analysée avec `layout.html.tmpl`, tous les partiels (`partials/*.html.tmpl`) et son propre fichier. La page définit les blocs `title` et `content` ; le layout offre aussi `head`, `header` et `footer`, qu'une page peut redéfinir. Le layout embarqué rend `header` par le partiel `client_header` et `footer` par `locale_switcher`.
+The templates are Go `html/template`s. Each page is parsed with `layout.html.tmpl`, all the partials (`partials/*.html.tmpl`) and its own file. The page defines the blocks `title` and `content`; the layout also offers `head`, `header` and `footer`, which a page can redefine. The embedded layout renders `header` with the partial `client_header` and `footer` with `locale_switcher`.
 
-Un partiel commence par `{{define "nom"}}`. `client_header`, `locale_switcher` et `csrf` reçoivent les données de la page ; le layout embarqué appelle les deux premiers sur toutes les pages, page d'erreur comprise, où `.Client` est vide. `flow_card` reçoit un élément de `.Flows`. Le titre et le texte d'introduction sont dans chaque page, pas dans un partiel.
+A partial starts with `{{define "name"}}`. `client_header`, `locale_switcher` and `csrf` receive the page's data; the embedded layout calls the first two on every page, the error page included, where `.Client` is empty. `flow_card` receives an element of `.Flows`. The title and the introduction text are in each page, not in a partial.
 
-Tout est échappé : un texte n'est jamais du HTML, et une URL en `javascript:` ou `data:` devient `#ZgotmplZ`. Aucune fonction n'est ajoutée à celles de `html/template` (`if`, `range`, `with`, `eq`, `len`, `index`, `printf`…) : celles du contrat sont des méthodes des données.
+Everything is escaped: a text is never HTML, and a `javascript:` or `data:` URL becomes `#ZgotmplZ`. No function is added to those of `html/template` (`if`, `range`, `with`, `eq`, `len`, `index`, `printf`…): the contract's functions are methods of the data.
 
-### Données
+### Data
 
-| Donnée | Pages | Contenu |
+| Data | Pages | Content |
 | --- | --- | --- |
-| `.Locale` | toutes | la locale de la page |
-| `.Locales` | toutes | les locales proposées, chacune avec `.Code`, `.Label` (le nom de la locale dans sa langue), `.Action` (l'URL du changement de langue), `.Flag` (l'URL du drapeau, vide sans lui), `.Current` ; vide hors de la confirmation sur la page de logout |
-| `.Return` | toutes | la page à laquelle revient le changement de langue, vide là où il n'y revient pas |
-| `.Client` | choix, consent, logout d'un client | `.Name`, `.LogoURI`, `.ClientURI`, `.PolicyURI`, `.TosURI` du client OAuth2 ; vide sur la page d'erreur |
-| `.Flows` | choix | chaque mode proposé : `.ID`, `.Title`, `.Description`, `.IconURL`, et `.Selected`, vrai pour le dernier mode employé, à cocher |
-| `.Scopes` | consent | chaque groupe de données : `.Label`, et `.Claims`, chacune avec `.Label` et `.Value` (vide sans `consent.show_values`) |
-| `.Audience` | consent | les destinataires demandés, une liste de textes |
-| `.Error` | erreur ; choix | `.Code` (`E1000` à `E1008`), `.MessageKey`, `.TraceID`, `.Link` (le site du client, vide sans lui), `.SignOut` (le lien de déconnexion d'Hydra, sur E1003 et sur l'E1006 d'un skip, vide sinon). Sur la page de choix, `.MessageKey` seul, quand le mode posté n'est pas proposé ; `nil` sinon |
-| `.Form` | choix, consent, confirmation de logout | `.Action`, `.LoginChallenge`, `.ConsentChallenge`, `.LogoutChallenge`, `.CSRF`, et `.Print` sur l'écran de consent sans flow |
-| `.Logout` | logout | `.State` (`confirm`, `declined`, `in_progress`, `already_out`), `.OtherSession` (la demande vise la session d'un autre usager que celui du navigateur), `.Next` (le lien qui reprend une déconnexion commencée) |
+| `.Locale` | all | the page's locale |
+| `.Locales` | all | the locales offered, each with `.Code`, `.Label` (the locale's name in its own language), `.Action` (the URL of the language change), `.Flag` (the flag's URL, empty without one), `.Current`; empty on the logout page outside the confirmation |
+| `.Return` | all | the page the language change returns to, empty where it does not return to one |
+| `.Client` | choice, consent, a client's logout | the OAuth2 client's `.Name`, `.LogoURI`, `.ClientURI`, `.PolicyURI`, `.TosURI`; empty on the error page |
+| `.Flows` | choice | each way offered: `.ID`, `.Title`, `.Description`, `.IconURL`, and `.Selected`, true for the last way used, to check |
+| `.Scopes` | consent | each group of data: `.Label`, and `.Claims`, each with `.Label` and `.Value` (empty without `consent.show_values`) |
+| `.Audience` | consent | the requested audiences, a list of texts |
+| `.Error` | error; choice | `.Code` (`E1000` to `E1008`), `.MessageKey`, `.TraceID`, `.Link` (the client's site, empty without one), `.SignOut` (Hydra's logout link, on E1003 and on a skip's E1006, empty otherwise). On the choice page, `.MessageKey` alone, when the posted way is not offered; `nil` otherwise |
+| `.Form` | choice, consent, logout confirmation | `.Action`, `.LoginChallenge`, `.ConsentChallenge`, `.LogoutChallenge`, `.CSRF`, and `.Print` on the consent screen without a flow |
+| `.Logout` | logout | `.State` (`confirm`, `declined`, `in_progress`, `already_out`), `.OtherSession` (the request targets the session of a user other than the browser's), `.Next` (the link that resumes a logout already started) |
 
-### Méthodes
+### Methods
 
-- `{{.T "clé" args…}}` : le texte de la clé dans la locale de la page, ses `%s` remplis dans l'ordre.
-- `{{.Asset "fichier"}}` : l'URL, empreinte comprise, d'un fichier de `static/` (`"theme.css"`, `"images/logo.svg"`) ; vide s'il n'existe pas, ce qui permet `{{with .Asset "theme.js"}}…{{end}}`. Le contrôle ne le signale pas : une faute de nom donne une URL vide.
-- `{{.Flag "fr"}}` : l'URL du drapeau d'une locale, `static/flags/<locale>.svg`, vide sans lui. Aucun drapeau n'est embarqué.
-- `{{.LocaleURL "en"}}` : l'URL du changement de langue vers une locale.
+- `{{.T "key" args…}}`: the key's text in the page's locale, its `%s` filled in order.
+- `{{.Asset "file"}}`: the URL, fingerprint included, of a file of `static/` (`"theme.css"`, `"images/logo.svg"`); empty if it does not exist, which allows `{{with .Asset "theme.js"}}…{{end}}`. The check does not report it: a typo in the name gives an empty URL.
+- `{{.Flag "fr"}}`: the URL of a locale's flag, `static/flags/<locale>.svg`, empty without one. No flag is embedded.
+- `{{.LocaleURL "en"}}`: the URL of the language change to a locale.
 
-N'écrivez jamais une URL du dispatcher en dur (`/static/…`, `/locale/…`, `/`) : `server.base_url` peut porter un chemin. Passez par `.Asset`, `.LocaleURL`, `.Form.Action` et l'`.Action` de chaque locale.
+Never hard-code a dispatcher URL (`/static/…`, `/locale/…`, `/`): `server.base_url` can carry a path. Go through `.Asset`, `.LocaleURL`, `.Form.Action` and each locale's `.Action`.
 
-### Ce que les gestionnaires lisent
+### What the handlers read
 
-Les formulaires postent des champs que le dispatcher lit ; le contrôle les relit dans le HTML rendu, avec leurs valeurs, comme un navigateur les envoie : dans un même `<form method="post">` dont l'`action` est `{{.Form.Action}}`, entre ses balises. Il refuse un formulaire sans `method` (un navigateur l'envoie en `GET`, et la page revient sans fin), une `action` écrite à la main, un champ hors du formulaire ou dans un autre, un champ `disabled` ou rattaché ailleurs par `form=`, un bouton `accept` de `type="button"` ou qui poste ailleurs par `formaction`, et un nom porté à la fois par un champ caché et par un bouton : le formulaire posterait deux valeurs, et les gestionnaires lisent la première. Deux formulaires complets, l'un pour accepter, l'autre pour refuser, sont acceptés.
+The forms post fields that the dispatcher reads; the check reads them back in the rendered HTML, with their values, as a browser sends them: inside one `<form method="post">` whose `action` is `{{.Form.Action}}`, between its tags. It refuses a form without `method` (a browser sends it as `GET`, and the page comes back endlessly), a hand-written `action`, a field outside the form or in another one, a `disabled` field or one attached elsewhere by `form=`, an `accept` button of `type="button"` or that posts elsewhere through `formaction`, and a name carried both by a hidden field and by a button: the form would post two values, and the handlers read the first. Two complete forms, one to accept and the other to refuse, are accepted.
 
-- Choix : `<form method="post" action="{{.Form.Action}}">`, un `<input type="radio" name="flow" value="{{.ID}}" required>` par mode, coché si `.Selected`, un champ caché `login_challenge` valant `{{.Form.LoginChallenge}}`, et le partiel `csrf`. Un bouton de validation, qui peut porter `autofocus` : le dernier mode est présélectionné, l'utilisateur confirme d'Entrée.
-- Consent : `<form method="post" action="{{.Form.Action}}">`, un champ caché `consent_challenge` valant `{{.Form.ConsentChallenge}}`, le partiel `csrf`, `{{if .Form.Print}}<input type="hidden" name="claims_print" value="{{.Form.Print}}">{{end}}`, un bouton `name="action" value="accept"` et un bouton `name="action" value="reject"` ; toute autre valeur refuse. Aucun des deux n'a `autofocus` : une touche gardée appuyée depuis la page précédente n'accepte rien.
-- Confirmation de logout (`.Logout.State` vaut `confirm`) : `<form method="post" action="{{.Form.Action}}">`, un champ caché `logout_challenge` valant `{{.Form.LogoutChallenge}}`, le partiel `csrf`, un bouton `name="action" value="accept"` et un bouton `name="action" value="reject"`. Dans les autres états, ni formulaire ni sélecteur de langue ; `in_progress` donne le lien `{{.Logout.Next}}`.
-- Langue : `<form method="post">`, `{{with .Return}}<input type="hidden" name="return" value="{{.}}">{{end}}`, puis un bouton par locale avec `formaction="{{.Action}}"`. Gardez `aria-current` sur la locale courante.
-- Erreur : `{{.T .Error.MessageKey}}`, `.Error.TraceID` et `.Error.Code`, le lien `.Error.Link` s'il existe (texte `error.back`), le lien `.Error.SignOut` s'il existe (texte `error.sign_out`).
-- Le partiel `csrf` : `<input type="hidden" name="csrf_token" value="{{.Form.CSRF}}">`.
+- Choice: `<form method="post" action="{{.Form.Action}}">`, one `<input type="radio" name="flow" value="{{.ID}}" required>` per way, checked if `.Selected`, a hidden field `login_challenge` set to `{{.Form.LoginChallenge}}`, and the partial `csrf`. A submit button, which can carry `autofocus`: the last way is preselected, the user confirms with Enter.
+- Consent: `<form method="post" action="{{.Form.Action}}">`, a hidden field `consent_challenge` set to `{{.Form.ConsentChallenge}}`, the partial `csrf`, `{{if .Form.Print}}<input type="hidden" name="claims_print" value="{{.Form.Print}}">{{end}}`, a button `name="action" value="accept"` and a button `name="action" value="reject"`; any other value refuses. Neither has `autofocus`: a key held down since the previous page accepts nothing.
+- Logout confirmation (`.Logout.State` is `confirm`): `<form method="post" action="{{.Form.Action}}">`, a hidden field `logout_challenge` set to `{{.Form.LogoutChallenge}}`, the partial `csrf`, a button `name="action" value="accept"` and a button `name="action" value="reject"`. In the other states, neither a form nor a language switcher; `in_progress` gives the link `{{.Logout.Next}}`.
+- Language: `<form method="post">`, `{{with .Return}}<input type="hidden" name="return" value="{{.}}">{{end}}`, then one button per locale with `formaction="{{.Action}}"`. Keep `aria-current` on the current locale.
+- Error: `{{.T .Error.MessageKey}}`, `.Error.TraceID` and `.Error.Code`, the link `.Error.Link` if it exists (text `error.back`), the link `.Error.SignOut` if it exists (text `error.sign_out`).
+- The partial `csrf`: `<input type="hidden" name="csrf_token" value="{{.Form.CSRF}}">`.
 
-## CSS de base
+## Base CSS
 
-Le CSS de base est écrit à la main et chargé avant `theme.css` par le layout embarqué. Ses variables :
+The base CSS is hand-written and loaded before `theme.css` by the embedded layout. Its variables:
 
-| Variable | Rôle |
+| Variable | Role |
 | --- | --- |
-| `--color-text`, `--color-muted` | texte, texte secondaire |
-| `--color-background`, `--color-surface`, `--color-border` | fond de la page, du cadre principal, bordures |
-| `--color-accent`, `--color-accent-text` | boutons, mode coché, liens de langue ; texte sur l'accent |
-| `--color-alert` | messages d'erreur (`.message`, `[role="alert"]`) |
-| `--radius`, `--space` | rayons, espacement de base |
-| `--font` | police |
+| `--color-text`, `--color-muted` | text, secondary text |
+| `--color-background`, `--color-surface`, `--color-border` | background of the page, of the main frame, borders |
+| `--color-accent`, `--color-accent-text` | buttons, checked way, language links; text on the accent |
+| `--color-alert` | error messages (`.message`, `[role="alert"]`) |
+| `--radius`, `--space` | radii, base spacing |
+| `--font` | font |
 
-Il n'a ni mode sombre ni style de focus propre (celui du navigateur). Ses classes, celles des gabarits embarqués : `.client`, `.logo`, `.lead`, `fieldset.flows`, `label.flow`, `.icon`, `.title`, `.description`, `.message`, `.scopes`, `.scope`, `.value`, `.audience`, `.trace`, `.locales`, `.flag`, `button.secondary`. Un gabarit réécrit avec d'autres classes apporte leur CSS dans `theme.css`, le CSS de base ne les connaissant pas.
+It has no dark mode and no focus style of its own (the browser's). Its classes, those of the embedded templates: `.client`, `.logo`, `.lead`, `fieldset.flows`, `label.flow`, `.icon`, `.title`, `.description`, `.message`, `.scopes`, `.scope`, `.value`, `.audience`, `.trace`, `.locales`, `.flag`, `button.secondary`. A rewritten template with other classes brings their CSS in `theme.css`, since the base CSS does not know them.
 
-Un thème qui réécrit tout, en Tailwind par exemple, peut ne plus charger le CSS de base : son layout ne lie que `{{.Asset "theme.css"}}`. `examples/theme-demo` le fait, et compile son `theme.css` par le CLI Tailwind standalone (`build.sh`) en ne scannant que ses gabarits.
+A theme that rewrites everything, in Tailwind for example, can stop loading the base CSS: its layout links only `{{.Asset "theme.css"}}`. `examples/theme-demo` does so, and compiles its `theme.css` with the standalone Tailwind CLI (`build.sh`), scanning only its templates.
 
-## Ce que la CSP interdit
+## What the CSP forbids
 
-Les pages sont servies avec une politique de sécurité du contenu que le thème ne peut pas lever :
+The pages are served with a content security policy that the theme cannot lift:
 
-- ni `<script>` sans `src`, ni attribut `on…` (`onclick`) : le JavaScript va dans `static/theme.js`, chargé en `defer` par le layout. Les pages doivent marcher sans JavaScript ;
-- ni `<style>`, ni attribut `style="…"` : le style va dans `static/theme.css` ;
-- ni URL `javascript:` ;
-- scripts, feuilles de style et polices viennent de `static/` ; les images peuvent venir d'une URL `https`, comme le logo d'un client ;
-- les pages ne s'affichent jamais dans une iframe.
+- no `<script>` without `src`, no `on…` attribute (`onclick`): JavaScript goes in `static/theme.js`, loaded with `defer` by the layout. The pages must work without JavaScript;
+- no `<style>`, no `style="…"` attribute: styling goes in `static/theme.css`;
+- no `javascript:` URL;
+- scripts, style sheets and fonts come from `static/`; images can come from an `https` URL, like a client's logo;
+- the pages are never displayed in an iframe.
 
-Le contrôle refuse les trois premiers points, que la CSP bloquerait sans bruit. Une origine externe, une police d'un CDN par exemple, s'ajoute au déploiement par `ui.csp_extra` (`font-src: ["https://fonts.gstatic.com"]`) ; le contrôle ne le voit pas, la console du navigateur oui.
+The check refuses the first three points, which the CSP would block silently. An external origin, a font from a CDN for example, is added at deployment with `ui.csp_extra` (`font-src: ["https://fonts.gstatic.com"]`); the check does not see it, the browser's console does.
 
-## Traductions
+## Translations
 
-`translations/<locale>.json` est un objet plat, clé vers texte, fusionné clé par clé avec les catalogues embarqués `fr` et `en` : un thème ne donne que les textes qu'il change. Les textes sont du texte, pas du HTML ; gardez chaque `%s`.
+`translations/<locale>.json` is a flat object, key to text, merged key by key with the embedded `fr` and `en` catalogues: a theme gives only the texts it changes. The texts are text, not HTML; keep every `%s`.
 
-Clés des pages : `choice.title`, `choice.client` (`%s` : nom du client), `choice.submit`, `choice.invalid`, `choice.none`, `consent.title`, `consent.intro` (`%s` : nom du client), `consent.other`, `consent.nothing`, `consent.audience`, `consent.accept`, `consent.reject`, `error.title`, `error.trace` (`%s` : référence), `error.back`, `error.sign_out`, `error.E1000` à `error.E1008`, `logout.title`, `logout.intro`, `logout.accept`, `logout.reject`, `logout.declined`, `logout.other_session`, `logout.in_progress`, `logout.continue`, `logout.already_out`, `locale.label`, `locale.<code>` (le nom de la locale dans sa propre langue), `scope.openid`, `scope.profile`, `scope.email`, `scope.address`, `scope.phone`, `scope.generic` (`%s` : nom du scope), `claim.sub`, `claim.name`, `claim.family_name`, `claim.given_name`, `claim.preferred_username`, `claim.locale`, `claim.email`, `claim.email_verified`, `claim.address`, `claim.phone_number`, `claim.phone_number_verified`.
+Page keys: `choice.title`, `choice.client` (`%s`: client name), `choice.submit`, `choice.invalid`, `choice.none`, `consent.title`, `consent.intro` (`%s`: client name), `consent.other`, `consent.nothing`, `consent.audience`, `consent.accept`, `consent.reject`, `error.title`, `error.trace` (`%s`: reference), `error.back`, `error.sign_out`, `error.E1000` to `error.E1008`, `logout.title`, `logout.intro`, `logout.accept`, `logout.reject`, `logout.declined`, `logout.other_session`, `logout.in_progress`, `logout.continue`, `logout.already_out`, `locale.label`, `locale.<code>` (the locale's name in its own language), `scope.openid`, `scope.profile`, `scope.email`, `scope.address`, `scope.phone`, `scope.generic` (`%s`: scope name), `claim.sub`, `claim.name`, `claim.family_name`, `claim.given_name`, `claim.preferred_username`, `claim.locale`, `claim.email`, `claim.email_verified`, `claim.address`, `claim.phone_number`, `claim.phone_number_verified`.
 
-Codes d'erreur, un message distinct pour chacun : `E1000`, erreur inattendue ; `E1001`, lien de connexion invalide ; `E1002`, connexion expirée ou déjà terminée ; `E1003`, connexion qui ne correspond pas à la session en cours ; `E1004`, service d'authentification indisponible ; `E1005`, mode de connexion mal configuré ; `E1006`, connexion non finalisée, un service consulté l'ayant refusée ; `E1007`, connexion qui n'a pas pu aboutir ; `E1008`, demande non vérifiée, venue d'un autre site. `locale.<code>` n'est lu que dans le catalogue de sa locale.
+Error codes, a distinct message for each: `E1000`, unexpected error; `E1001`, invalid sign-in link; `E1002`, sign-in expired or already finished; `E1003`, sign-in that does not match the current session; `E1004`, authentication service unavailable; `E1005`, badly configured way to sign in; `E1006`, sign-in not completed, a service consulted having refused it; `E1007`, sign-in that could not go through; `E1008`, unverified request, coming from another site. `locale.<code>` is read only in its own locale's catalogue.
 
-Un thème peut :
+A theme can:
 
-- ajouter ses propres clés, appelées par ses gabarits (`{{.T "monetab.nom"}}`) : chaque catalogue doit alors les avoir ;
-- nommer une donnée métier sur l'écran de consent par `claim.<nom>` (`claim.groups`) ;
-- ajouter une locale : `translations/de.json` avec toutes les clés que les pages emploient, et `locale.de`. Elle n'est proposée que si le setting `supported_locales` la nomme ; une locale de `supported_locales` sans catalogue n'est pas proposée, et le journal le dit (`config.warning`).
+- add its own keys, called by its templates (`{{.T "myschool.name"}}`): every catalogue must then have them;
+- name a business datum on the consent screen with `claim.<name>` (`claim.groups`);
+- add a locale: `translations/de.json` with every key the pages use, and `locale.de`. It is offered only if the setting `supported_locales` names it; a locale of `supported_locales` without a catalogue is not offered, and the log says so (`config.warning`).
 
-## Le contrôle
+## The check
 
-Au démarrage, à chaque relecture de `ui.reload`, et par `theme check`, chaque page est rendue avec des données fictives dans chaque locale du thème, par chacune de ses branches : modes proposés dont un refusé, le dernier mode présélectionné, aucun mode ; consent avec données et destinataires, avec leurs valeurs, sans rien, sans flow ; chaque état du logout ; chaque code d'erreur avec et sans lien, et le lien de déconnexion. Il refuse :
+At startup, at each reload under `ui.reload`, and with `theme check`, each page is rendered with fictitious data in each of the theme's locales, through each of its branches: ways offered with one refused, the last way preselected, no way at all; consent with data and audiences, with their values, with nothing, without a flow; each logout state; each error code with and without a link, and the logout link. It refuses:
 
-- un gabarit qui ne s'analyse pas ou qui échoue au rendu ;
-- une clé de traduction qu'un catalogue n'a pas, même quand `fallback_locale` la fournirait ;
-- un formulaire qui ne poste pas les champs que les gestionnaires lisent, avec leurs valeurs : `method="post"`, `action="{{.Form.Action}}"`, les champs entre ses balises (plus haut) ;
-- le code que la CSP bloque (plus haut), dit une fois par page.
+- a template that does not parse or that fails to render;
+- a translation key that a catalogue does not have, even when `fallback_locale` would provide it;
+- a form that does not post the fields the handlers read, with their values: `method="post"`, `action="{{.Form.Action}}"`, the fields between its tags (above);
+- code the CSP blocks (above), reported once per page.
 
-## Accessibilité
+## Accessibility
 
-Contraste AA, focus visible sur chaque contrôle, un libellé pour chaque contrôle, `aria-current` sur la locale courante, `role="alert"` sur les messages, des pages lisibles à 360 px de large comme sur un grand écran, sans JavaScript. Une image décorative a `alt=""`.
+AA contrast, visible focus on each control, a label for each control, `aria-current` on the current locale, `role="alert"` on the messages, pages readable at 360 px wide as on a large screen, without JavaScript. A decorative image has `alt=""`.
 
-## Versions du contrat
+## Contract versions
 
-`api: 1` est le contrat que ce guide décrit. Les ajouts (une donnée, une méthode, une clé) le gardent ; un changement qui casserait un thème existant incrémente la version, et le binaire refuse un thème d'une version qu'il ne prend pas en charge, plutôt que de le servir à moitié.
+`api: 1` is the contract this guide describes. Additions (a datum, a method, a key) keep it; a change that would break an existing theme increments the version, and the binary refuses a theme of a version it does not support, rather than serving it half-way.
 
-Une exception : un nouveau texte des pages est un ajout, mais un thème qui apporte une locale entière doit le traduire, et le contrôle refuse ce thème au démarrage tant qu'il ne l'a pas fait. Avant de monter de version, passez `theme check` avec la nouvelle image :
+One exception: a new page text is an addition, but a theme that brings a whole locale must translate it, and the check refuses that theme at startup until it has. Before upgrading, run `theme check` with the new image:
 
 ```sh
-docker run --rm -v "$PWD/mon-theme:/theme:ro" ghcr.io/cadoles/hydra-dispatcher-go:<nouvelle version> theme check /theme
+docker run --rm -v "$PWD/my-theme:/theme:ro" ghcr.io/cadoles/hydra-dispatcher-go:<new version> theme check /theme
 ```

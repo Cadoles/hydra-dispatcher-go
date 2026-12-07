@@ -15,7 +15,7 @@ keeps its contracts: the URLs Hydra calls, the emulated API, the format of
 
 ## Documentation
 
-In French, in [`docs/`](docs):
+In [`docs/`](docs):
 
 - [overview.md](docs/overview.md): what the dispatcher does and how a
   sign-in goes through it, with a glossary;

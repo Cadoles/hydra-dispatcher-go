@@ -1,34 +1,34 @@
-# Livrer le dispatcher
+# Deploying the dispatcher
 
-Ce document s'adresse à qui déploie le dispatcher : il dit quoi déployer, ce qu'il faut avant, et comment l'installer, le vérifier, le mettre à jour et revenir en arrière. Il suppose lu `overview.md` ; la configuration est détaillée dans `configuration.md`, l'exploitation dans `operations.md`. Il ne dit rien de propre à un déploiement donné : chacun documente le sien à côté de ses manifestes.
+This document is for whoever deploys the dispatcher: it says what to deploy, what is needed beforehand, and how to install it, check it, upgrade it and roll it back. It assumes `overview.md` has been read; the configuration is detailed in `configuration.md`, operations in `operations.md`. It says nothing specific to a given deployment: each one documents its own next to its manifests.
 
-## Ce qu'on déploie
+## What gets deployed
 
-**Une image**, `ghcr.io/cadoles/hydra-dispatcher-go`, publiée par version (`x.y.z`, et `x.y`, `latest`) ; jusqu'à 1.2.4, elle l'était sur `reg.cadoles.com/cadoles/hydra-dispatcher-go`. Elle contient le binaire `hydra-dispatcher`, sur Alpine depuis la 1.3.0, avec un shell (busybox) et jq pour les webhooks en programme local, sans gestionnaire de paquets ni OpenSSL, sous un utilisateur non root (uid et gid 65532, ceux des versions précédentes, sur distroless) ; elle écoute sur le port 8080 et se sonde elle-même (`HEALTHCHECK`). Épinglez-la par son digest, et vérifiez sa signature avec la clé publique du dépôt, `cosign.pub` :
+**An image**, `ghcr.io/cadoles/hydra-dispatcher-go`, published per version (`x.y.z`, plus `x.y` and `latest`); up to 1.2.4, it was published on `reg.cadoles.com/cadoles/hydra-dispatcher-go`. It contains the `hydra-dispatcher` binary, on Alpine since 1.3.0, with a shell (busybox) and jq for webhooks run as local programs, without a package manager or OpenSSL, under a non-root user (uid and gid 65532, those of the previous versions, on distroless); it listens on port 8080 and probes itself (`HEALTHCHECK`). Pin it by its digest, and verify its signature with the repository's public key, `cosign.pub`:
 
 ```sh
 cosign verify --key cosign.pub --insecure-ignore-tlog=true \
   ghcr.io/cadoles/hydra-dispatcher-go@sha256:<digest>
 ```
 
-(`--insecure-ignore-tlog` : la signature n'est pas inscrite au journal public de transparence, seule la clé fait foi.)
+(`--insecure-ignore-tlog`: the signature is not recorded in the public transparency log; the key alone is authoritative.)
 
-Le même binaire fait tout, par ses sous-commandes : `serve` (le service), `migrate`, `bootstrap`, `admin`, `client`, `config`, `secrets`, `healthcheck`, `theme check`, `version`.
+The same binary does everything, through its subcommands: `serve` (the service), `migrate`, `bootstrap`, `admin`, `client`, `config`, `secrets`, `healthcheck`, `theme check`, `version`.
 
-**Les objets**, sur Kubernetes :
+**The objects**, on Kubernetes:
 
-- un **Deployment** qui lance `serve`, avec ses sondes : `/health` pour la vie (le processus répond), `/ready` pour la disponibilité. `/ready` répond 200 dès que l'instance sert, et 503 seulement pendant son arrêt. L'état de Hydra, de la base et de Redis figure dans sa réponse, dans le journal et dans la métrique `hydra_dispatcher_ready_check_up`, sans changer le code : une dépendance commune à toutes les instances les retirerait toutes à la fois, alors qu'une instance qui reste sert à l'usager une page d'erreur claire. La sonde doit attendre plus de 2 s, le temps de ces vérifications ;
-- un **Job** d'initialisation, joué avant chaque déploiement : `migrate`, puis `bootstrap`, en deux conteneurs (`migrate` en init container), chacun ses journaux et son échec. Un Job tourne quand il est créé, sans autre déclencheur : supprimé après sa fin (`ttlSecondsAfterFinished`), il est recréé, et rejoué, à chaque application des manifestes, par Flux à chaque réconciliation. Rejoué, il ne change rien : la base est à jour, la graine n'écrit que ce qui manque, la reprise des comptes du Symfony est déjà faite ;
-- un **Service** vers le port 8080 ;
-- un **Ingress** pour les navigateurs. **Le dispatcher sert à la racine** : si son URL publique a un chemin (`server.base_url: https://exemple.fr/auth/dispatcher`), l'Ingress doit retirer ce chemin avant de lui passer la requête. Sans cela, toutes les pages répondent 404. Le dispatcher remet ce chemin devant les liens de ses pages. Les sondes, les login apps et tout ce qui appelle le Service directement n'utilisent pas le préfixe ;
-- une **ConfigMap** qui porte `dispatcher.yaml`, montée en lecture seule ;
-- un **Secret** pour les clés et l'URL de la base. Avec `envFrom`, ses clés sont les noms des variables que `dispatcher.yaml` lit en `${VAR}` : dans l'exemple de `configuration.md`, `DISPATCHER_COOKIE_KEY`, `DISPATCHER_CHALLENGE_KEY`, `DISPATCHER_ENCRYPTION_KEY` et `DATABASE_URL`. Ils peuvent aussi se donner en fichiers montés (`configuration.md`, « Comment elle se lit »).
+- a **Deployment** that runs `serve`, with its probes: `/health` for liveness (the process answers), `/ready` for readiness. `/ready` answers 200 as soon as the instance serves, and 503 only while it stops. The state of Hydra, the database and Redis appears in its answer, in the log and in the metric `hydra_dispatcher_ready_check_up`, without changing the status code: a dependency shared by every instance would otherwise take them all out at once, whereas an instance that stays up serves the user a clear error page. The probe's timeout must be over 2 s, the time these checks take;
+- an initialization **Job**, run before each deployment: `migrate`, then `bootstrap`, in two containers (`migrate` as an init container), each with its own logs and its own failure. A Job runs when it is created, with no other trigger: deleted after it ends (`ttlSecondsAfterFinished`), it is recreated, and run again, each time the manifests are applied, by Flux at each reconciliation. Run again, it changes nothing: the database is up to date, the seed writes only what is missing, the import of the Symfony accounts is already done;
+- a **Service** to port 8080;
+- an **Ingress** for the browsers. **The dispatcher serves at the root**: if its public URL has a path (`server.base_url: https://example.org/auth/dispatcher`), the Ingress must remove that path before passing the request on. Without that, every page answers 404. The dispatcher puts the path back in front of the links of its pages. The probes, the login apps and anything that calls the Service directly do not use the prefix;
+- a **ConfigMap** that carries `dispatcher.yaml`, mounted read-only;
+- a **Secret** for the keys and the database URL. With `envFrom`, its keys are the names of the variables that `dispatcher.yaml` reads as `${VAR}`: in the example of `configuration.md`, `DISPATCHER_COOKIE_KEY`, `DISPATCHER_CHALLENGE_KEY`, `DISPATCHER_ENCRYPTION_KEY` and `DATABASE_URL`. They can also be given as mounted files (`configuration.md`, "How it is read").
 
-À l'arrêt (SIGTERM), l'instance répond 503 sur `/ready` pendant `server.drain_delay` tout en servant encore, le temps que Kubernetes la retire du Service ; puis elle laisse 6 s aux requêtes en cours. Sous Kubernetes, poser `drain_delay: 5s`, et un `terminationGracePeriodSeconds` d'au moins `drain_delay` + 10 s.
+At shutdown (SIGTERM), the instance answers 503 on `/ready` for `server.drain_delay` while still serving, the time for Kubernetes to remove it from the Service; then it gives the requests in flight 6 s. Under Kubernetes, set `drain_delay: 5s`, and a `terminationGracePeriodSeconds` of at least `drain_delay` + 10 s.
 
-Le système de fichiers peut être en lecture seule (`readOnlyRootFilesystem`) : le dispatcher n'écrit rien sur disque, sauf un journal d'audit qu'on dirigerait vers un fichier.
+The file system can be read-only (`readOnlyRootFilesystem`): the dispatcher writes nothing to disk, except an audit log sent to a file.
 
-Un exemple, à adapter :
+An example, to adapt:
 
 ```yaml
 apiVersion: apps/v1
@@ -43,7 +43,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: hydra-dispatcher }
     spec:
-      # au moins server.drain_delay (5s) + 10 s
+      # at least server.drain_delay (5s) + 10 s
       terminationGracePeriodSeconds: 20
       containers:
       - name: hydra-dispatcher
@@ -51,7 +51,7 @@ spec:
         args: ["serve"]
         ports:
         - { name: http, containerPort: 8080 }
-        - { name: metrics, containerPort: 9142 }   # avec observability.metrics.listen: ":9142"
+        - { name: metrics, containerPort: 9142 }   # with observability.metrics.listen: ":9142"
         env:
         - { name: DISPATCHER_CONFIG, value: /etc/hydra-dispatcher/dispatcher.yaml }
         envFrom:
@@ -77,12 +77,12 @@ spec:
       - name: migrate
         image: ghcr.io/cadoles/hydra-dispatcher-go@sha256:<digest>
         args: ["migrate"]
-        # les mêmes env, envFrom et volumeMounts que le Deployment
+        # the same env, envFrom and volumeMounts as the Deployment
       containers:
       - name: bootstrap
         image: ghcr.io/cadoles/hydra-dispatcher-go@sha256:<digest>
         args: ["bootstrap"]
-        # les mêmes env, envFrom et volumeMounts que le Deployment
+        # the same env, envFrom and volumeMounts as the Deployment
       volumes:
       - name: config
         configMap: { name: hydra-dispatcher }
@@ -96,7 +96,7 @@ spec:
   ports:
   - { name: http, port: 80, targetPort: http }
 ---
-# ingress-nginx : /auth/dispatcher/… arrive au dispatcher sans son préfixe
+# ingress-nginx: /auth/dispatcher/… reaches the dispatcher without its prefix
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -106,7 +106,7 @@ metadata:
     nginx.ingress.kubernetes.io/rewrite-target: /$2
 spec:
   rules:
-  - host: exemple.fr
+  - host: example.org
     http:
       paths:
       - path: /auth/dispatcher(/|$)(.*)
@@ -115,118 +115,118 @@ spec:
           service: { name: hydra-dispatcher, port: { name: http } }
 ```
 
-Le port des métriques (9142) n'est pas dans le Service : Prometheus le lit sur les pods, et l'Ingress ne l'expose pas.
+The metrics port (9142) is not in the Service: Prometheus reads it on the pods, and the Ingress does not expose it.
 
-Hors Kubernetes, le principe est le même : `migrate` et `bootstrap` avant chaque démarrage, puis `serve`.
+Outside Kubernetes, the principle is the same: `migrate` and `bootstrap` before each start, then `serve`.
 
-## Ce qu'il faut avant
+## Prerequisites
 
-- **Ory Hydra**, en 2.1 ou en 2.2 :
-  - ses URL `urls.login`, `urls.consent` et `urls.logout` pointent vers le dispatcher (sa racine, `/consent`, `/logout`, sous son URL publique) ;
-  - son admin API (le port 4445) est joignable depuis le dispatcher, et de préférence de lui seul et des appelants connus (une `NetworkPolicy`) ;
-  - en 2.2, donner au dispatcher les `secrets.system` de Hydra lui permet de déchiffrer les challenges lui-même, sans appeler l'admin à chaque requête (`hydra.system_secrets`) ; sans eux, il valide les challenges par l'admin, comme en 2.1.
-- **Une base Postgres** : une base et un rôle qui en est propriétaire, que `migrate` remplit. La CI joue Postgres 17.
-- **Redis**, ou Dragonfly, dès que le dispatcher tourne en plus d'un exemplaire : les connexions en cours y vivent, partagées. Une instance seule peut garder les siennes en mémoire, perdues à son redémarrage. La CI joue Redis 7 ; hydra-dev, Dragonfly.
-- **Les clés**, à générer une fois et à garder secrètes (`configuration.md`, « Les secrets ») : `secrets.cookie_key`, `secrets.challenge_key`, `secrets.encryption_key`, et `secrets.webhook_signing_key` si des webhooks sont configurés. Chacune fait 32 octets :
+- **Ory Hydra**, 2.1 or 2.2:
+  - its URLs `urls.login`, `urls.consent` and `urls.logout` point to the dispatcher (its root, `/consent`, `/logout`, under its public URL);
+  - its admin API (port 4445) can be reached from the dispatcher, and preferably only from it and from known callers (a `NetworkPolicy`);
+  - on 2.2, giving the dispatcher Hydra's `secrets.system` lets it decrypt the challenges itself, without calling the admin API at each request (`hydra.system_secrets`); without them, it validates the challenges through the admin API, as on 2.1.
+- **A Postgres database**: a database and a role that owns it, which `migrate` fills. The CI runs Postgres 17.
+- **Redis**, or Dragonfly, as soon as the dispatcher runs more than one instance: the sign-ins in progress live there, shared. A single instance can keep its own in memory, lost when it restarts. The CI runs Redis 7; hydra-dev, Dragonfly.
+- **The keys**, to generate once and keep secret (`configuration.md`, `secrets`): `secrets.cookie_key`, `secrets.challenge_key`, `secrets.encryption_key`, and `secrets.webhook_signing_key` if webhooks are configured. Each is 32 bytes:
 
   ```sh
   openssl rand -hex 32
   ```
 
-  L'admin API signe ses jetons avec une paire de clés (EC P-256, ou RSA) : `admin.api.private_key`.
-- **Le réseau** :
-  - les adresses des reverse proxies devant le dispatcher (`server.trusted_proxies`), et elles seules, pour qu'il lise l'adresse réelle des navigateurs dans `X-Forwarded-For`. Une adresse de cette liste peut se faire passer pour n'importe quelle autre : y mettre tout le réseau des pods laisserait chaque pod passer les allowlists de l'admin et de l'API émulée ;
-  - les réseaux d'où les login apps appellent l'API émulée (`security.emulated_api_authorized_hosts`), et les adresses de chaque app (`allowed_sources`) ;
-  - d'où l'on joindra l'admin et `/metrics` (`security.admin_authorized_hosts`, par défaut les réseaux privés `10.0.0.0/8`, `172.16.0.0/12` et `192.168.0.0/16`). La boucle locale n'en fait pas partie : par `kubectl port-forward`, qui arrive au pod depuis `127.0.0.1`, l'admin et `/metrics` répondent 403. Passer par l'Ingress depuis un réseau autorisé, ou ajouter `127.0.0.1/32` à la liste.
-- **Les login apps**, configurées avec l'URL du dispatcher comme si c'était celle de l'admin de Hydra : dans le cluster, celle du Service, sans préfixe (`http://hydra-dispatcher`). Leurs appels arrivent alors avec l'adresse de leur pod, qui doit être dans `emulated_api_authorized_hosts` et dans les `allowed_sources` de leur app.
+  The admin API signs its tokens with a key pair (EC P-256, or RSA): `admin.api.private_key`.
+- **The network**:
+  - the addresses of the reverse proxies in front of the dispatcher (`server.trusted_proxies`), and only them, so that it reads the browsers' real address in `X-Forwarded-For`. An address in this list can pass itself off as any other: putting the whole pod network there would let every pod get past the allowlists of the admin and the emulated API;
+  - the networks the login apps call the emulated API from (`security.emulated_api_authorized_hosts`), and each app's addresses (`allowed_sources`);
+  - where the admin and `/metrics` will be reached from (`security.admin_authorized_hosts`, by default the private networks `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`). Loopback is not among them: through `kubectl port-forward`, which reaches the pod from `127.0.0.1`, the admin and `/metrics` answer 403. Go through the Ingress from an authorized network, or add `127.0.0.1/32` to the list.
+- **The login apps**, configured with the dispatcher's URL as if it were Hydra's admin URL: in the cluster, the Service's, without a prefix (`http://hydra-dispatcher`). Their calls then arrive with their pod's address, which must be in `emulated_api_authorized_hosts` and in their app's `allowed_sources`.
 
-## Installer
+## Installing
 
-1. Créer la base, le rôle et le Secret des clés.
-2. Écrire `dispatcher.yaml` : l'infrastructure, puis la graine, les apps et les flows (`configuration.md`).
-3. Jouer `migrate`, puis `bootstrap -dry-run`, qui dit ce qu'il écrirait sans rien écrire : relire. Puis `bootstrap`.
-4. Créer le premier compte de l'admin, au choix :
-   - `hydra-dispatcher bootstrap -create-admin admin -password-file <fichier>`, dans le Job : le compte créé s'il n'existe pas, laissé tel quel sinon ;
-   - `hydra-dispatcher admin create <nom> -role admin -password-file <fichier>`.
+1. Create the database, the role and the Secret of the keys.
+2. Write `dispatcher.yaml`: the infrastructure, then the seed, the apps and the flows (`configuration.md`).
+3. Run `migrate`, then `bootstrap -dry-run`, which says what it would write without writing anything: read it over. Then `bootstrap`.
+4. Create the first admin account, either:
+   - `hydra-dispatcher bootstrap -create-admin admin -password-file <file>`, in the Job: the account is created if it does not exist, left as it is otherwise;
+   - `hydra-dispatcher admin create <name> -role admin -password-file <file>`.
 
-   Le mot de passe se lit d'un fichier ou de l'entrée standard, jamais d'un argument : la liste des processus montre ceux-là.
-5. Créer les clients de l'API d'administration, s'il en faut : `hydra-dispatcher client create <id> -scopes admin:apps,admin:flows`, dont le secret, généré s'il n'est pas donné, n'est affiché qu'une fois. Ou les déclarer dans la graine.
-6. Déployer `serve`.
+   The password is read from a file or from standard input, never from an argument: the process list shows those.
+5. Create the admin API clients, if any are needed: `hydra-dispatcher client create <id> -scopes admin:apps,admin:flows`, whose secret, generated if not given, is shown only once. Or declare them in the seed.
+6. Deploy `serve`.
 
-`serve` peut migrer et amorcer lui-même au démarrage (`serve.migrate`, `serve.bootstrap`) : c'est fait pour le développement. En production, le Job le fait, explicitement.
+`serve` can migrate and bootstrap by itself at startup (`serve.migrate`, `serve.bootstrap`): that is meant for development. In production, the Job does it, explicitly.
 
-## Vérifier
+## Checking
 
-- `/health` et `/ready` répondent 200.
-- Au démarrage, le journal dit le mode de Hydra : `hydra.mode`, `decrypt` (les challenges déchiffrés) ou `fallback` (validés par l'admin de Hydra). Il signale aussi ce qui est accepté mais douteux (`config.warning`), par exemple une allowlist ouverte à tous.
-- Une connexion de bout en bout par chaque flow, puis une seconde connexion dans le même navigateur (le skip), puis une déconnexion.
-- L'admin : une connexion aux écrans, et `hydra-dispatcher config dump` qui rend la configuration de la base au format de la graine.
-- Les métriques (`/metrics`) et les trois journaux (service, accès, audit) ; la latence et la charge de Hydra, face à la mesure de référence.
+- `/health` and `/ready` answer 200.
+- At startup, the log says Hydra's mode: `hydra.mode`, `decrypt` (the challenges decrypted) or `fallback` (validated through Hydra's admin API). It also reports what is accepted but doubtful (`config.warning`), for example an allowlist open to everyone.
+- One sign-in from end to end through each flow, then a second sign-in in the same browser (the skip), then a logout.
+- The admin: a sign-in to the screens, and `hydra-dispatcher config dump`, which renders the database's configuration in the seed format.
+- The metrics (`/metrics`) and the three logs (service, access, audit); the latency and the load on Hydra, against the reference measurement.
 
-## Reprendre depuis le dispatcher Symfony
+## Importing from the Symfony dispatcher
 
-Les comptes de l'admin et les clients de l'API se reprennent d'eux-mêmes, par `bootstrap` ; la configuration, par l'outil `symfonyimport`, qui n'est pas dans l'image : il se lance depuis les sources du dépôt, avec Go.
+The admin accounts and the API clients are imported automatically, by `bootstrap`; the configuration, by the `symfonyimport` tool, which is not in the image: it runs from the repository's sources, with Go.
 
-- **Les comptes de l'admin et les clients de l'API**, avec `store.symfony_import_dsn` (ou `_file`) : la base du Symfony, à donner au Job, pas au Deployment. Après la graine et `-create-admin`, `bootstrap` les copie de la base du Symfony dans celle du Go, une fois :
+- **The admin accounts and the API clients**, with `store.symfony_import_dsn` (or `_file`): the Symfony database, to give to the Job, not to the Deployment. After the seed and `-create-admin`, `bootstrap` copies them from the Symfony database into the Go one, once:
 
-  | Situation | Ce que fait `bootstrap` |
+  | Situation | What `bootstrap` does |
   | --- | --- |
-  | réglage vide | rien |
-  | base du Symfony absente, ou sans ses tables | une ligne au journal (`symfony_import.absent`), puis il continue |
-  | reprise jamais faite | la copie, chaque ligne écrite sur la sortie standard comme les changements de la graine, au journal d'audit (`symfony import`), puis une marque en base |
-  | reprise déjà faite (la marque) | rien (`symfony_import.done_before`) |
-  | autre erreur : mot de passe refusé, base injoignable | échec |
-  | un compte ou un client que les règles du Go refusent | échec, chaque refus nommé, rien de la reprise écrit |
+  | empty setting | nothing |
+  | Symfony database absent, or without its tables | a log line (`symfony_import.absent`), then it carries on |
+  | import never done | the copy, each line written to standard output like the seed's changes, to the audit log (`symfony import`), then a mark in the database |
+  | import already done (the mark) | nothing (`symfony_import.done_before`) |
+  | another error: password refused, database unreachable | failure |
+  | an account or a client that the Go rules refuse | failure, each refusal named, nothing of the import written |
 
-  Ce que la base du Go a déjà, de la graine ou de `-create-admin`, est gardé tel quel. Un client dont le secret n'est pas un hash bcrypt (gardé en clair par la CLI du Symfony, il n'a jamais eu de jeton) est laissé de côté, avec un avertissement. La marque empêche qu'un compte supprimé dans l'admin du Go revienne au déploiement suivant, tant que la base du Symfony existe ; une fois celle-ci supprimée, le réglage peut partir. `bootstrap -dry-run` dit ce que la reprise écrirait. Pour reprendre de nouveau, après un retour arrière par exemple, `symfonyimport accounts` à la main, ci-dessous, ou la ligne de `symfony_import` supprimée de la base du Go.
+  What the Go database already has, from the seed or from `-create-admin`, is kept as it is. A client whose secret is not a bcrypt hash (kept in clear by the Symfony CLI, it never had a token) is left out, with a warning. The mark prevents an account deleted in the Go admin from coming back at the next deployment, as long as the Symfony database exists; once that database is deleted, the setting can go. `bootstrap -dry-run` says what the import would write. To import again, after a rollback for example: `symfonyimport accounts` by hand, below, or delete the `symfony_import` row from the Go database.
 
-- **La configuration** : `symfonyimport export` lit l'API d'administration du Symfony en marche et écrit les apps, les flows et les réglages au format de la graine, sur la sortie standard ; à relire, puis à donner à `bootstrap`. Un `dispatcher.yaml` du Symfony s'importe aussi directement, une fois ses `%env(VAR)%` réécrits `${VAR}`.
-
-  ```sh
-  go run ./tools/symfonyimport export -url https://ancien-dispatcher -client-id <client> -client-secret-file <fichier> > graine.yaml
-  ```
-
-  **Les apps exportées n'ont pas d'`allowed_sources`** : le Symfony n'en avait pas. Les déclarer pour chaque app avant `bootstrap`. Sans elles, toute adresse de `emulated_api_authorized_hosts` peut accepter les étapes de n'importe quelle app.
-
-- **Les mêmes, à la main** : `symfonyimport accounts` les copie de la base du Symfony dans celle du Go, chaque refus nommé avant toute écriture ; un compte ou un client déjà présent est laissé tel quel. `-dry-run` dit ce qu'il écrirait. Il ne lit ni ne pose la marque de `bootstrap`.
+- **The configuration**: `symfonyimport export` reads the admin API of the running Symfony dispatcher and writes the apps, flows and settings in the seed format, to standard output; to read over, then to give to `bootstrap`. A Symfony `dispatcher.yaml` can also be imported directly, once its `%env(VAR)%` are rewritten as `${VAR}`.
 
   ```sh
-  go run ./tools/symfonyimport accounts -config dispatcher.yaml -symfony-dsn-file <fichier> -dry-run
+  go run ./tools/symfonyimport export -url https://old-dispatcher -client-id <client> -client-secret-file <file> > seed.yaml
   ```
 
-- **Les variables d'environnement du Symfony** restées dans le conteneur sont lues en repli, avec un avertissement, quand le fichier ne fixe pas la clé correspondante (`configuration.md`, « Les variables du Symfony »).
+  **The exported apps have no `allowed_sources`**: the Symfony dispatcher had none. Declare them for each app before `bootstrap`. Without them, any address of `emulated_api_authorized_hosts` can accept the steps of any app.
 
-## Basculer, et revenir en arrière
+- **The same, by hand**: `symfonyimport accounts` copies them from the Symfony database into the Go one, each refusal named before anything is written; an account or a client already present is left as it is. `-dry-run` says what it would write. It neither reads nor sets `bootstrap`'s mark.
 
-Le passage du Symfony au Go se fait en place, sans faire tourner les deux à la fois :
+  ```sh
+  go run ./tools/symfonyimport accounts -config dispatcher.yaml -symfony-dsn-file <file> -dry-run
+  ```
 
-1. **Avant** : la nouvelle base, les clés et la configuration du Go prêtes ; le Go prend le même Redis que le Symfony, sous un autre préfixe (`state.key_prefix`), pour que les clés du Symfony restent. Relever aussi une mesure de référence du Symfony (la latence à l'ingress, le volume de connexions, la charge de Hydra) : c'est à elle que se compare le Go ensuite.
-2. **Le Job** avec l'image du Go : `migrate`, `bootstrap -dry-run` relu, `bootstrap`.
-3. **La reprise des comptes et des clients** : par `bootstrap`, au Job, avec `store.symfony_import_dsn` (« Reprendre depuis le dispatcher Symfony »).
-4. **Le déploiement** : les mêmes Deployment, Service et Ingress, sans les renommer (un objet renommé est un objet supprimé et recréé, ce qui complique le retour). L'image, le port (8080), les sondes, la configuration et les secrets changent, et l'Ingress retire le préfixe si le Symfony le gardait. Avec `strategy: Recreate` pour cette fois : quelques secondes de coupure, et jamais les deux versions sur le trafic en même temps. Hors des heures de pointe.
-5. **Une fenêtre de quelques semaines** : les login apps restent sur les chemins v1 de l'API émulée, Hydra reste dans sa version ; la base, l'image, la configuration et les secrets du Symfony sont gardés.
-6. **En cas de problème** : redéployer la version d'avant (le revert du changement). Ce qui a été modifié dans l'admin du Go pendant la fenêtre n'est pas reporté au Symfony.
+- **The Symfony environment variables** left in the container are read as a fallback, with a warning, when the file does not set the matching key (`configuration.md`, "The Symfony dispatcher's variables").
 
-Ce que voient les usagers : ceux qui étaient en pleine connexion recommencent ; ceux qui avaient une session se reconnectent une fois (le Go n'a pas encore sa mémoire du skip). Au retour arrière, de même.
+## Switching over, and rolling back
 
-## Mettre à jour
+The move from Symfony to Go happens in place, without running both at once:
 
-- **Le Job avant le Deployment**, à chaque version : les migrations d'une version ne font qu'ajouter (une colonne, une table) ; ce qu'elles retirent ne l'est qu'à la version suivante. Une instance de la version d'avant tourne donc sans faute sur la base migrée, le temps du déploiement.
-- **Revenir à la version d'avant** : redéployer l'image d'avant suffit, puisqu'elle tourne sur la base migrée. Défaire aussi les migrations est facultatif, et perd ce qu'elles avaient ajouté. Pour le faire, `hydra-dispatcher migrate down` avec l'image qu'on retire, avant de redéployer l'autre : elle seule connaît ses migrations. Chaque appel en défait une seule, à répéter si la version en apporte plusieurs ; en terminal, il nomme la migration et demande confirmation, sauf `-yes`.
-- **Vérifier une graine avant de l'appliquer** : `hydra-dispatcher config diff` dit ce que `bootstrap -force` changerait, en lecture seule (code de sortie 0 rien, 1 des changements, 2 une erreur).
+1. **Before**: the new database, the keys and the Go configuration ready; the Go dispatcher uses the same Redis as the Symfony one, under another prefix (`state.key_prefix`), so that the Symfony keys stay. Also take a reference measurement of the Symfony dispatcher (the latency at the ingress, the volume of sign-ins, the load on Hydra): the Go dispatcher is compared against it afterwards.
+2. **The Job** with the Go image: `migrate`, `bootstrap -dry-run` read over, `bootstrap`.
+3. **The import of the accounts and clients**: by `bootstrap`, in the Job, with `store.symfony_import_dsn` ("Importing from the Symfony dispatcher").
+4. **The deployment**: the same Deployment, Service and Ingress, without renaming them (a renamed object is an object deleted and recreated, which complicates the rollback). The image, the port (8080), the probes, the configuration and the secrets change, and the Ingress removes the prefix if the Symfony dispatcher kept it. With `strategy: Recreate` this one time: a few seconds of outage, and never both versions on the traffic at the same time. Outside peak hours.
+5. **A window of a few weeks**: the login apps stay on the emulated API's v1 paths, Hydra stays on its version; the Symfony database, image, configuration and secrets are kept.
+6. **If something goes wrong**: redeploy the previous version (the revert of the change). What was changed in the Go admin during the window is not carried over to the Symfony dispatcher.
 
-## Après la bascule
+What users see: those in the middle of a sign-in start over; those who had a session sign in again once (the Go dispatcher does not have its skip memory yet). On rollback, the same.
 
-- Passer les login apps aux chemins v2 de l'API émulée. Le dispatcher sert l'API émulée sous deux jeux de chemins, sur la même URL de base :
-  - v1, ceux de Hydra 1 que le Symfony servait, et qu'appellent les apps configurées pour lui : `/oauth2/auth/requests/login?login_challenge=…`, `/oauth2/auth/requests/login/accept`, de même pour `consent` et `logout` ;
-  - v2, ceux de l'admin de Hydra 2, les mêmes sous `/admin` : `/admin/oauth2/auth/requests/login?login_challenge=…`, etc.
+## Upgrading
 
-  Le passage ne change que la configuration de chaque app, pas son URL de base. Pour les apps qui ont le réglage (hydra-sql-go, hydra-oidc-go, hydra-charter), `HYDRA_API_PATH_PREFIX` passe de `""` à `/admin`, son défaut. hydra-passwordless a ses chemins v1 en dur : il reste en v1 tant qu'il n'a pas ce réglage. On le fait après la fenêtre et pas à la bascule, parce que le Symfony ne sert que les chemins v1 : une app passée en v2 casserait le retour arrière. Les chemins v1 restent servis jusqu'à la version 2.0 du dispatcher (`emulated_api.legacy_v1_paths`) ; le journal signale le premier appel v1 de chaque adresse (`emulated.legacy_path`), ce qui dit quelles apps restent à passer.
-- Monter Hydra en 2.2. C'est le point de non-retour : le Symfony refuse les challenges de Hydra 2.2. Poser d'abord `hydra.version: "2.2"` et `hydra.system_secrets` dans la configuration du dispatcher : les challenges de 2.1 passent alors en repli, sans erreur, et le déchiffrement s'enclenche seul avec les premiers challenges de 2.2. Plus généralement, tant que `hydra.version` ne suit pas la version de Hydra, les challenges passent en repli : plus d'appels à Hydra, mais rien ne casse.
-- Supprimer la base, l'image, la configuration et les secrets du Symfony ; rendre au Deployment sa stratégie habituelle.
+- **The Job before the Deployment**, at each version: a version's migrations only add (a column, a table); what they remove is removed only at the next version. An instance of the previous version therefore runs without fault on the migrated database, during the deployment.
+- **Going back to the previous version**: redeploying the previous image is enough, since it runs on the migrated database. Undoing the migrations as well is optional, and loses what they had added. To do it, `hydra-dispatcher migrate down` with the image being removed, before redeploying the other: only it knows its migrations. Each call undoes a single one, to repeat if the version brings several; in a terminal, it names the migration and asks for confirmation, unless `-yes`.
+- **Checking a seed before applying it**: `hydra-dispatcher config diff` says what `bootstrap -force` would change, read-only (exit code 0 nothing, 1 changes, 2 an error).
 
-## Prévenir
+## After the switchover
 
-- **Les usagers** : la coupure, et une reconnexion pour ceux qui avaient une session.
-- **Les intégrateurs de l'API d'administration** : leurs jetons sont à redemander après la bascule ; l'API et ses scopes ne changent pas.
-- **Les équipes des login apps** : rien à changer à la bascule ; après la fenêtre, le passage aux chemins v2 (`HYDRA_API_PATH_PREFIX=/admin`, voir « Après la bascule »).
+- Move the login apps to the emulated API's v2 paths. The dispatcher serves the emulated API under two sets of paths, on the same base URL:
+  - v1, those of Hydra 1 that the Symfony dispatcher served, and that apps configured for it call: `/oauth2/auth/requests/login?login_challenge=…`, `/oauth2/auth/requests/login/accept`, and the same for `consent` and `logout`;
+  - v2, those of Hydra 2's admin API, the same under `/admin`: `/admin/oauth2/auth/requests/login?login_challenge=…`, etc.
+
+  The move changes only each app's configuration, not its base URL. For the apps that have the setting (hydra-sql-go, hydra-oidc-go, hydra-charter), `HYDRA_API_PATH_PREFIX` goes from `""` to `/admin`, its default. hydra-passwordless has its v1 paths hard-coded: it stays on v1 until it has this setting. This is done after the window and not at the switchover, because the Symfony dispatcher serves only the v1 paths: an app moved to v2 would break the rollback. The v1 paths remain served until version 2.0 of the dispatcher (`emulated_api.legacy_v1_paths`); the log reports the first v1 call from each address (`emulated.legacy_path`), which tells which apps remain to move.
+- Upgrade Hydra to 2.2. This is the point of no return: the Symfony dispatcher refuses Hydra 2.2's challenges. First set `hydra.version: "2.2"` and `hydra.system_secrets` in the dispatcher's configuration: 2.1's challenges then go through the fallback, without errors, and decryption kicks in by itself with the first 2.2 challenges. More generally, as long as `hydra.version` does not follow Hydra's version, the challenges go through the fallback: more calls to Hydra, but nothing breaks.
+- Delete the Symfony database, image, configuration and secrets; give the Deployment back its usual strategy.
+
+## Who to notify
+
+- **Users**: the outage, and a new sign-in for those who had a session.
+- **Integrators of the admin API**: their tokens must be requested again after the switchover; the API and its scopes do not change.
+- **The login app teams**: nothing to change at the switchover; after the window, the move to the v2 paths (`HYDRA_API_PATH_PREFIX=/admin`, see "After the switchover").

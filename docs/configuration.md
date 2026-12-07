@@ -1,42 +1,42 @@
-# Configurer le dispatcher
+# Configuring the dispatcher
 
-La configuration tient dans un fichier YAML, `dispatcher.yaml` : d'abord l'**infrastructure** (où écouter, où est Hydra, la base, les clés…), puis, sous `dispatcher:`, la **graine** : les apps, les flows, les réglages et les clients de l'API, que `bootstrap` écrit en base. L'infrastructure est relue à chaque démarrage ; la graine ne compte qu'à `bootstrap`, l'admin modifiant ensuite la base. Ce document en est la référence ; `deployment.md` dit quand jouer quoi.
+The configuration fits in one YAML file, `dispatcher.yaml`: first the **infrastructure** (where to listen, where Hydra is, the database, the keys…), then, under `dispatcher:`, the **seed**: the apps, flows, settings and API clients that `bootstrap` writes to the database. The infrastructure is read again at each start; the seed only counts at `bootstrap`, the admin then editing the database. This document is its reference; `deployment.md` says when to run what.
 
-## Comment elle se lit
+## How it is read
 
-- **Le fichier** : `-config <fichier>`, ou la variable `DISPATCHER_CONFIG`. Sans fichier, les seules variables `DISPATCHER_*`.
-- **`${VAR}`** dans une valeur est remplacée par la variable d'environnement, vide si elle n'existe pas ; `${VAR:-défaut}` prend le défaut quand elle est absente ou vide. `$${` écrit un `${` littéral ; toute autre forme est une erreur. Une variable oubliée laisse donc la clé vide : refusée si la clé est requise, acceptée sinon.
-- **`DISPATCHER_<SECTION>_<CLÉ>`** remplace une clé de l'infrastructure, prioritaire sur le fichier : `DISPATCHER_SERVER_BASE_URL`, `DISPATCHER_OBSERVABILITY_METRICS_LISTEN`. Une liste s'y écrit séparée par des virgules, comme elle peut l'être dans le fichier. Ni la graine ni `ui.csp_extra` ne sont concernées.
-- **Les durées** s'écrivent comme en Go (`30m`, `1h30m`, `90s`) ou en secondes entières (`900`).
-- **Les secrets** peuvent se donner par un fichier : la clé suivie de `_file` (`cookie_key_file: /run/secrets/cookie_key`), jamais les deux. C'est préférable à une variable d'environnement, que tout programme du même utilisateur lit dans `/proc`. Le dispatcher le signale au démarrage quand un webhook est un programme local, en nommant les secrets venus de l'environnement.
-- **Au démarrage**, une erreur arrête le dispatcher avec le chemin de la clé fautive ; ce qui est accepté mais douteux est écrit au journal (`config.warning`).
+- **The file**: `-config <file>`, or the variable `DISPATCHER_CONFIG`. Without a file, only the `DISPATCHER_*` variables.
+- **`${VAR}`** in a value is replaced by the environment variable, empty if it does not exist; `${VAR:-default}` takes the default when the variable is absent or empty. `$${` writes a literal `${`; any other form is an error. A forgotten variable therefore leaves the key empty: refused if the key is required, accepted otherwise.
+- **`DISPATCHER_<SECTION>_<KEY>`** replaces an infrastructure key, and wins over the file: `DISPATCHER_SERVER_BASE_URL`, `DISPATCHER_OBSERVABILITY_METRICS_LISTEN`. A list is written comma-separated, as it can be in the file. Neither the seed nor `ui.csp_extra` can be set this way.
+- **Durations** are written as in Go (`30m`, `1h30m`, `90s`) or in whole seconds (`900`).
+- **Secrets** can be given by a file: the key followed by `_file` (`cookie_key_file: /run/secrets/cookie_key`), never both. This is better than an environment variable, which any program of the same user reads in `/proc`. The dispatcher warns about it at startup when a webhook is a local program, naming the secrets that came from the environment.
+- **At startup**, an error stops the dispatcher with the path of the faulty key; what is accepted but doubtful is written to the log (`config.warning`).
 
-## Ce qui n'a pas de défaut
+## What has no default
 
-| Clé | Ce qu'elle dit |
+| Key | What it says |
 | --- | --- |
-| `server.base_url` | l'URL publique du dispatcher, son chemin compris (`https://exemple.fr/auth/dispatcher`) ; le dispatcher sert à la racine, le reverse proxy retire ce chemin |
-| `server.trusted_proxies` | les adresses des reverse proxies devant lui, `[]` si les navigateurs arrivent directement |
-| `hydra.admin_url` | l'admin API de Hydra (`http://hydra:4445`) |
-| `security.emulated_api_authorized_hosts` | les réseaux d'où les login apps appellent l'API émulée |
-| `store.dsn` | la base Postgres (`postgres://user:mot-de-passe@hôte:5432/base`) |
-| `secrets.cookie_key`, `secrets.challenge_key` | deux clés de 32 octets |
-| `state.redis_dsn` | le Redis des connexions en cours ; requis dès que `server.replicas_hint` dépasse 1 |
+| `server.base_url` | the dispatcher's public URL, path included (`https://example.org/auth/dispatcher`); the dispatcher serves at the root, the reverse proxy removes this path |
+| `server.trusted_proxies` | the addresses of the reverse proxies in front of it, `[]` if browsers connect directly |
+| `hydra.admin_url` | Hydra's admin API (`http://hydra:4445`) |
+| `security.emulated_api_authorized_hosts` | the networks the login apps call the emulated API from |
+| `store.dsn` | the Postgres database (`postgres://user:password@host:5432/database`) |
+| `secrets.cookie_key`, `secrets.challenge_key` | two 32-byte keys |
+| `state.redis_dsn` | the Redis of the sign-ins in progress; required as soon as `server.replicas_hint` is above 1 |
 
-Un exemple minimal :
+A minimal example:
 
 ```yaml
 server:
-  base_url: https://exemple.fr/auth/dispatcher   # l'Ingress retire /auth/dispatcher
+  base_url: https://example.org/auth/dispatcher   # the Ingress removes /auth/dispatcher
   cookie_path: /auth/dispatcher
-  trusted_proxies: [10.0.0.10/32]   # l'Ingress seul, pas tout le réseau des pods
-  replicas_hint: 2                  # plus d'une instance : Redis exigé
-  drain_delay: 5s                   # sous Kubernetes
+  trusted_proxies: [10.0.0.10/32]   # the Ingress only, not the whole pod network
+  replicas_hint: 2                  # more than one instance: Redis required
+  drain_delay: 5s                   # under Kubernetes
 hydra:
   admin_url: http://hydra:4445
   version: "2.1"
 security:
-  emulated_api_authorized_hosts: [10.0.1.0/24]   # le réseau des login apps
+  emulated_api_authorized_hosts: [10.0.1.0/24]   # the login apps' network
 secrets:
   cookie_key: "${DISPATCHER_COOKIE_KEY}"
   challenge_key: "${DISPATCHER_CHALLENGE_KEY}"
@@ -50,233 +50,233 @@ store:
 dispatcher:
   apps:
     - id: sql
-      login_url: https://exemple.fr/auth/sql/login
-      consent_url: https://exemple.fr/auth/sql/consent
-      logout_url: https://exemple.fr/auth/sql/logout
+      login_url: https://example.org/auth/sql/login
+      consent_url: https://example.org/auth/sql/consent
+      logout_url: https://example.org/auth/sql/logout
       method: pwd
-      allowed_sources: [10.0.1.20/32]   # l'adresse de cette app
+      allowed_sources: [10.0.1.20/32]   # this app's address
   flows:
-    - id: mot-de-passe
+    - id: password
       title: { fr: Mot de passe, en: Password }
       description: { fr: Connexion par mot de passe, en: Sign in with a password }
       steps:
         - { id: sql, order: 0 }
 ```
 
-## L'infrastructure
+## Infrastructure
 
 ### `server`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `listen` | `:8080` | l'adresse d'écoute |
-| `base_url` | requis | l'URL publique ; les liens et les redirections en partent, et les requêtes qu'essaie la documentation de l'API (`/admin/v1/docs`). Son chemin est un préfixe que le reverse proxy retire avant le dispatcher, qui sert à la racine : un proxy qui le laisse fait répondre 404 à toutes les pages (`deployment.md`, l'Ingress de l'exemple) |
-| `trusted_proxies` | requis | les mandataires dont le dispatcher croit le `X-Forwarded-For` ; l'adresse d'un navigateur sert à l'audit, aux allowlists et à la limite des échecs |
-| `cookie_path` | `/` | le chemin des cookies du dispatcher ; sous `/`, en HTTPS, ils prennent le préfixe `__Host-` |
-| `replicas_hint` | | au-dessus de 1, le store en mémoire est refusé |
-| `drain_delay` | | à l'arrêt, le temps pendant lequel `/ready` répond 503 tout en servant encore, pour que l'orchestrateur retire l'instance (quelques secondes) |
+| `listen` | `:8080` | the listen address |
+| `base_url` | required | the public URL; links and redirects start from it, and so do the requests the API documentation tries (`/admin/v1/docs`). Its path is a prefix the reverse proxy removes before the dispatcher, which serves at the root: a proxy that leaves it makes every page answer 404 (`deployment.md`, the Ingress of the example) |
+| `trusted_proxies` | required | the proxies whose `X-Forwarded-For` the dispatcher believes; a browser's address is used by the audit, the allowlists and the failure limit |
+| `cookie_path` | `/` | the path of the dispatcher's cookies; under `/`, over HTTPS, they take the `__Host-` prefix |
+| `replicas_hint` | | above 1, the in-memory store is refused |
+| `drain_delay` | | at shutdown, how long `/ready` answers 503 while still serving, so that the orchestrator removes the instance (a few seconds) |
 
 ### `hydra`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `admin_url` | requis | l'admin API ; en `http://`, un avertissement (voir `tls.allow_http`) |
-| `version` | `2.2` | `2.1`, `2.2` ou `2.3` : la forme des challenges à déchiffrer. **À fixer à la version réelle** |
-| `system_secrets`, `system_secrets_file` | | les `secrets.system` de Hydra, dans son ordre : le dispatcher déchiffre les challenges lui-même (Hydra 2.2 et plus) ; sans eux, il les valide par l'admin. Le fichier : un secret par ligne |
-| `timeout` | `5s` | la durée d'un appel à Hydra |
-| `login_consent_ttl` | `30m` | la durée de vie d'une demande de Hydra (son `ttl.login_consent_request`) |
-| `max_in_flight` | `512` | les appels simultanés à Hydra, au-delà une page « réessayez » |
+| `admin_url` | required | the admin API; over `http://`, a warning (see `tls.allow_http`) |
+| `version` | `2.2` | `2.1`, `2.2` or `2.3`: the shape of the challenges to decrypt. **Set it to the real version** |
+| `system_secrets`, `system_secrets_file` | | Hydra's `secrets.system`, in its order: the dispatcher decrypts the challenges itself (Hydra 2.2 and later); without them, it validates them through the admin API. The file: one secret per line |
+| `timeout` | `5s` | the duration of a call to Hydra |
+| `login_consent_ttl` | `30m` | the lifetime of a Hydra request (its `ttl.login_consent_request`) |
+| `max_in_flight` | `512` | concurrent calls to Hydra; beyond that, a "try again" page |
 
 ### `security`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `admin_authorized_hosts` | les réseaux privés | d'où l'admin (écrans et API) est joignable |
-| `emulated_api_authorized_hosts` | requis | d'où les login apps appellent l'API émulée ; chaque app peut le restreindre (`allowed_sources`) |
-| `metrics_authorized_hosts` | celles de l'admin | d'où `/metrics` est joignable |
-| `failure_rate_limit` | `max: 20`, `per: 1m`, `block: 5m` | les échecs (challenge invalide, CSRF…) par adresse avant un blocage |
+| `admin_authorized_hosts` | the private networks | where the admin (screens and API) can be reached from |
+| `emulated_api_authorized_hosts` | required | where the login apps call the emulated API from; each app can narrow it (`allowed_sources`) |
+| `metrics_authorized_hosts` | the admin's | where `/metrics` can be reached from |
+| `failure_rate_limit` | `max: 20`, `per: 1m`, `block: 5m` | failures (invalid challenge, CSRF…) per address before a block |
 
-Une allowlist qui couvre tout Internet (`0.0.0.0/0`) est signalée au démarrage.
+An allowlist that covers the whole Internet (`0.0.0.0/0`) is warned about at startup.
 
 ### `secrets`
 
-Toutes des clés de 32 octets (64 caractères hexadécimaux, ou base64), chacune donnable par un fichier (`_file`). Les clés qui déchiffrent ou vérifient ont des **précédentes**, pour les tourner sans coupure : l'active signe ou chiffre, les précédentes ne font que lire (`rotation.md`).
+All 32-byte keys (64 hexadecimal characters, or base64), each of which can be given by a file (`_file`). The keys that decrypt or verify have **previous** keys, to rotate them without an outage: the active one signs or encrypts, the previous ones only read (`rotation.md`).
 
-| Clé | Sert à |
+| Key | Used to |
 | --- | --- |
-| `cookie_key`, `cookie_keys_previous` | sceller les cookies : la mémoire du skip, l'appareil, la session de l'admin |
-| `challenge_key`, `challenge_keys_previous` | signer les challenges que le dispatcher émet aux apps et le marqueur du skip |
-| `encryption_key`, `encryption_keys_previous` | chiffrer en base les valeurs secrètes de la configuration (le secret du SSO de l'admin, les clés de la vérification préalable) ; `secrets status` et `secrets rekey` les gèrent |
-| `webhook_signing_key` | signer les appels aux webhooks ; requise avec un webhook |
-| `audit_key` | pseudonymiser les subjects au journal d'audit ; sans elle, une clé dérivée de `challenge_key`, dont la rotation change alors les pseudonymes |
+| `cookie_key`, `cookie_keys_previous` | seal the cookies: the skip memory, the device, the admin session |
+| `challenge_key`, `challenge_keys_previous` | sign the challenges the dispatcher issues to the apps, and the skip marker |
+| `encryption_key`, `encryption_keys_previous` | encrypt the configuration's secret values in the database (the secret of the admin's SSO, the pre-check keys); `secrets status` and `secrets rekey` manage them |
+| `webhook_signing_key` | sign the calls to the webhooks; required with a webhook |
+| `audit_key` | pseudonymize the subjects in the audit log; without it, a key derived from `challenge_key`, whose rotation then changes the pseudonyms |
 
 ### `tls`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `min_version` | `1.2` | `1.2` ou `1.3`, vers Hydra et les webhooks |
-| `ca_file` | | les autorités pour Hydra, à la place de celles du système |
-| `allow_http` | faux | accepter des cibles en `http://` : sans lui, un webhook ou une vérification préalable en `http://` est refusé, une admin de Hydra en `http://` signalée au démarrage, et une adresse de retour en `http://` d'un client de Hydra signalée dans l'écran des clients. À réserver au développement, ou à un réseau interne assumé |
-| `pinned_spki_sha256` | | pas encore pris en charge : toute valeur arrête le démarrage |
-| `hsts_include_subdomains` | faux | `includeSubDomains` dans l'en-tête HSTS |
+| `min_version` | `1.2` | `1.2` or `1.3`, towards Hydra and the webhooks |
+| `ca_file` | | the authorities for Hydra, instead of the system's |
+| `allow_http` | false | accept `http://` targets: without it, an `http://` webhook or pre-check is refused, an `http://` Hydra admin is warned about at startup, and an `http://` redirect URI of a Hydra client is flagged in the clients screen. Keep it for development, or for an internal network you accept |
+| `pinned_spki_sha256` | | not supported yet: any value stops the startup |
+| `hsts_include_subdomains` | false | `includeSubDomains` in the HSTS header |
 
 ### `state`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `redis_dsn`, `redis_dsn_file` | | `redis://`, `rediss://` ou `unix://` ; vide, la mémoire (une instance seule). Des paramètres de l'URL règlent les délais (`dial_timeout`, `read_timeout`, `write_timeout`, `max_retries`) ; sinon 1 s et deux tentatives |
-| `key_prefix` | | le préfixe des clés : à fixer quand le Redis est partagé |
-| `redis_pool_size` | 10 par CPU | la taille du pool |
+| `redis_dsn`, `redis_dsn_file` | | `redis://`, `rediss://` or `unix://`; empty, memory (a single instance). URL parameters set the timeouts (`dial_timeout`, `read_timeout`, `write_timeout`, `max_retries`); otherwise 1 s and two attempts |
+| `key_prefix` | | the key prefix: set it when the Redis is shared |
+| `redis_pool_size` | 10 per CPU | the pool size |
 
 ### `store`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `backend` | `postgres` | le seul possible |
-| `dsn`, `dsn_file` | requis | la base ; les paramètres propres à Doctrine (un `DATABASE_URL` de Symfony) sont retirés, avec un avertissement |
-| `symfony_import_dsn`, `symfony_import_dsn_file` | | la base du dispatcher Symfony, dont `bootstrap` reprend une fois les comptes de l'admin et les clients de l'API (`deployment.md`, « Reprendre depuis le dispatcher Symfony ») ; vide, aucune reprise. Les paramètres de Doctrine sont retirés de même |
+| `backend` | `postgres` | the only one possible |
+| `dsn`, `dsn_file` | required | the database; the parameters specific to Doctrine (a Symfony `DATABASE_URL`) are removed, with a warning |
+| `symfony_import_dsn`, `symfony_import_dsn_file` | | the Symfony dispatcher's database, from which `bootstrap` imports the admin accounts and the API clients, once (`deployment.md`, "Importing from the Symfony dispatcher"); empty, no import. Doctrine's parameters are removed the same way |
 
 ### `admin`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `ui.enabled` | vrai | les écrans, sous `/admin` |
-| `ui.password_login` | vrai | la connexion par mot de passe ; faux, le fournisseur d'identité seul (les réglages `admin_oidc.*`) |
-| `api.enabled` | vrai | l'API, sous `/admin/v1` ; servie seulement avec `api.private_key` |
-| `api.private_key`, `api.private_key_file` | | la clé qui signe les jetons : un PEM, ou son base64 comme le `OAUTH2_PRIVATE_KEY` du Symfony ; EC P-256, ou RSA de 2048 bits au moins |
-| `api.public_key`, `api.public_keys_previous` | | la clé publique, et celles d'avant une rotation, qui vérifient les jetons encore valides |
-| `api.token_ttl` | `15m` | la durée d'un jeton, en secondes entières |
-| `api.rate_limit_per_minute` | `100` | par adresse |
-| `session.idle_timeout`, `session.max_age` | `30m`, `8h` | la session des écrans |
-| `session.reauth_window` | `5m` | au-delà, une action sensible (un compte, un rôle, un mot de passe, un secret, une suppression) redemande le mot de passe |
-| `hydra_clients.enabled` | vrai | les écrans des clients de Hydra (l'API d'admin n'en a pas) |
-| `hydra_clients.read_only` | faux | ces écrans en lecture seule, pour le rôle `admin` aussi : la liste et chaque client se lisent, sans création, modification, rotation de secret ni suppression |
-| `client_secret_max_age` | `8760h` | l'âge au-delà duquel le secret d'un client de Hydra est signalé dans l'écran des clients |
+| `ui.enabled` | true | the screens, under `/admin` |
+| `ui.password_login` | true | sign-in by password; false, the identity provider only (the `admin_oidc.*` settings) |
+| `api.enabled` | true | the API, under `/admin/v1`; served only with `api.private_key` |
+| `api.private_key`, `api.private_key_file` | | the key that signs the tokens: a PEM, or its base64 like the Symfony `OAUTH2_PRIVATE_KEY`; EC P-256, or RSA of at least 2048 bits |
+| `api.public_key`, `api.public_keys_previous` | | the public key, and those from before a rotation, which verify the tokens still valid |
+| `api.token_ttl` | `15m` | a token's lifetime, in whole seconds |
+| `api.rate_limit_per_minute` | `100` | per address |
+| `session.idle_timeout`, `session.max_age` | `30m`, `8h` | the session of the screens |
+| `session.reauth_window` | `5m` | beyond it, a sensitive action (an account, a role, a password, a secret, a deletion) asks for the password again |
+| `hydra_clients.enabled` | true | the screens of Hydra's clients (the admin API has none) |
+| `hydra_clients.read_only` | false | these screens read-only, for the `admin` role too: the list and each client can be read, with no creation, modification, secret rotation or deletion |
+| `client_secret_max_age` | `8760h` | the age beyond which a Hydra client's secret is flagged in the clients screen |
 
 ### `ui`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `theme_dir` | | un thème, qui surcharge fichier par fichier les gabarits, le CSS, les images et les traductions (`themes.md`) |
-| `reload` | faux | relire le thème quand un fichier change ; pour écrire un thème |
-| `remember_last_flow` | vrai | présélectionner le dernier flow choisi dans ce navigateur |
-| `csp_extra` | | des sources de plus par directive de la CSP des pages (`script-src`, `connect-src`, `img-src`…), pour un thème qui charge un service externe |
+| `theme_dir` | | a theme, which overrides the templates, the CSS, the images and the translations file by file (`themes.md`) |
+| `reload` | false | reload the theme when a file changes; for writing a theme |
+| `remember_last_flow` | true | preselect the last flow chosen in this browser |
+| `csp_extra` | | extra sources per directive of the pages' CSP (`script-src`, `connect-src`, `img-src`…), for a theme that loads an external service |
 
 ### `emulated_api`, `consent`, `logout`, `webhooks`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `emulated_api.legacy_v1_paths` | vrai | servir les chemins v1 du Symfony, jusqu'à la version 2.0 |
-| `consent.claims_filter` | `permissive` | `strict` : un client ne reçoit que les claims des scopes qu'il obtient, d'après le catalogue des scopes |
-| `consent.show_values` | faux | montrer les valeurs des claims sur l'écran de consentement |
-| `logout.propagate_without_record` | `all` | sans trace des apps qu'une session a utilisées, déconnecter toutes celles qui ont un `logout_url` (`all`), ou aucune (`none`) |
-| `webhooks.process_timeout` | `5s` | la durée d'un appel |
-| `webhooks.max_processes` | `32` | les appels simultanés |
-| `webhooks.ca_file` | | les autorités des webhooks et des apps de vérification |
+| `emulated_api.legacy_v1_paths` | true | serve the Symfony v1 paths, until version 2.0 |
+| `consent.claims_filter` | `permissive` | `strict`: a client receives only the claims of the scopes it obtains, according to the scope catalogue |
+| `consent.show_values` | false | show the claims' values on the consent screen |
+| `logout.propagate_without_record` | `all` | without a record of the apps a session used, log out all those that have a `logout_url` (`all`), or none (`none`) |
+| `webhooks.process_timeout` | `5s` | the duration of a call |
+| `webhooks.max_processes` | `32` | concurrent calls |
+| `webhooks.ca_file` | | the authorities of the webhooks and of the pre-check apps |
 
 ### `observability`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `log_level` | `info` | `debug`, `info`, `warn`, `error` ; le debug se règle aussi pour un temps, à chaud (`operations.md`) |
-| `log_format` | `json` | `json` ou `text` |
-| `access_log_sample` | `1` | la part des requêtes au journal d'accès |
-| `log_ip` | `truncated` | les adresses aux journaux : `truncated`, `full` ou `none` |
-| `debug_max_duration` | `1h` | la plus longue fenêtre de debug à chaud |
-| `metrics.listen` | | un port à part pour `/metrics` (`:9142`) ; vide, sur le port du service |
-| `metrics.max_label_values` | `200` | les valeurs distinctes d'un label avant `other` |
-| `audit.output` | `stdout` | `stdout`, `syslog` ou `file:<chemin>` |
-| `audit.pseudonymize_subject` | vrai | les subjects pseudonymisés au journal d'audit |
-| `sentry.dsn`, `.environment`, `.release` | | Sentry ; la version du binaire par défaut |
+| `log_level` | `info` | `debug`, `info`, `warn`, `error`; debug can also be turned on for a while, live (`operations.md`) |
+| `log_format` | `json` | `json` or `text` |
+| `access_log_sample` | `1` | the share of requests in the access log |
+| `log_ip` | `truncated` | addresses in the logs: `truncated`, `full` or `none` |
+| `debug_max_duration` | `1h` | the longest live debug window |
+| `metrics.listen` | | a separate port for `/metrics` (`:9142`); empty, on the service port |
+| `metrics.max_label_values` | `200` | the distinct values of a label before `other` |
+| `audit.output` | `stdout` | `stdout`, `syslog` or `file:<path>` |
+| `audit.pseudonymize_subject` | true | subjects pseudonymized in the audit log |
+| `sentry.dsn`, `.environment`, `.release` | | Sentry; the binary's version by default |
 | `sentry.sample_rate`, `.traces_sample_rate`, `.max_events_per_minute` | `1`, `0`, `60` | |
-| `tracing.enabled`, `.endpoint`, `.protocol`, `.sampler_ratio` | faux, , `grpc`, `0.01` | OpenTelemetry ; `grpc` ou `http/protobuf` |
+| `tracing.enabled`, `.endpoint`, `.protocol`, `.sampler_ratio` | false, , `grpc`, `0.01` | OpenTelemetry; `grpc` or `http/protobuf` |
 
 ### `serve`, `remember`
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `serve.migrate` | faux | migrer au démarrage, pour le développement |
-| `serve.bootstrap` | `off` | `missing` (`bootstrap`) ou `force` (`bootstrap -force`) au démarrage, pour le développement |
-| `remember.backend` | `cookie` | la mémoire du skip ; le seul possible |
+| `serve.migrate` | false | migrate at startup, for development |
+| `serve.bootstrap` | `off` | `missing` (`bootstrap`) or `force` (`bootstrap -force`) at startup, for development |
+| `remember.backend` | `cookie` | the skip memory; the only one possible |
 
-## La graine
+## The seed
 
-Sous `dispatcher:`. `bootstrap` l'écrit en base :
+Under `dispatcher:`. `bootstrap` writes it to the database:
 
-- **sans `-force`**, il crée ce qui manque et laisse ce qui existe ;
-- **avec `-force`**, il réécrit aussi ce qui existe pour le rendre conforme à la graine.
+- **without `-force`**, it creates what is missing and leaves what exists;
+- **with `-force`**, it also rewrites what exists to match the seed.
 
-`bootstrap` ne supprime jamais : une app, un flow ou un client présent en base et absent de la graine reste. Sous `-force`, une app dont la graine ne nomme pas `receive_claims`, ou pas `skip_check_url`, garde ce que la base tient pour cette clé (la clé de vérification comprise) ; `~` la remet à vide. Une graine qui nomme `skip_check_url` sans sa clé garde celle de la base, et est refusée s'il n'y en a pas. En terminal, `-force` montre ce qu'il va changer et demande confirmation, sauf `-yes`. Les changements s'écrivent sur la sortie standard, le journal sur la sortie d'erreur.
+`bootstrap` never deletes: an app, a flow or a client present in the database and absent from the seed stays. Under `-force`, an app whose seed does not name `receive_claims`, or `skip_check_url`, keeps what the database holds for that key (the pre-check key included); `~` empties it. A seed that names `skip_check_url` without its key keeps the database's key, and is refused if there is none. In a terminal, `-force` shows what it is about to change and asks for confirmation, unless `-yes`. The changes are written to standard output, the log to standard error.
 
-`bootstrap -dry-run` dit ce qu'il ferait. `config dump` rend la base dans ce format, sans les secrets ; `config diff` dit ce que `bootstrap -force` changerait.
+`bootstrap -dry-run` says what it would do. `config dump` renders the database in this format, without the secrets; `config diff` says what `bootstrap -force` would change.
 
-### Les apps (`apps`)
+### Apps (`apps`)
 
-| Clé | Sens |
+| Key | Meaning |
 | --- | --- |
-| `id` | l'identifiant |
-| `login_url`, `consent_url` | où le dispatcher envoie le navigateur pour le login et le consent de l'étape |
-| `logout_url` | où il l'envoie à la déconnexion ; sans elle, l'app n'est pas prévenue |
-| `method` | la valeur d'`amr` que l'app apporte (`pwd`, `otp`, `oidc`…) |
-| `auth_mode` | comment l'app est reconnue sur l'API émulée : `network`, par ses adresses (par défaut). `mtls`, par son certificat client, est accepté mais pas encore servi : le dispatcher ne sert pas de TLS, et refuse tous les appels d'une telle app (un avertissement le dit au démarrage) |
-| `allowed_sources` | en `network`, les adresses de l'app ; vides, celles de `security.emulated_api_authorized_hosts` |
-| `client_cert_fingerprint` | en `mtls`, l'empreinte SHA-256 de son certificat |
-| `receive_claims` | les claims des étapes précédentes que l'app reçoit ; sans la clé, tous pour une app nouvelle ; `[]`, aucun ; `~`, tous (sur une app qui avait une liste, avec l'avertissement `bootstrap.claims_widened`) |
-| `skip_check_url`, `skip_check_key` (ou `skip_check_key_file`), `skip_check_signals` | la vérification préalable : l'URL de l'app, sa clé de 32 octets (chiffrée en base, absente de `config dump`), les signaux du navigateur qu'elle reçoit (`ip` ou `full_ip`, `user_agent`, `client_hints`, `accept_language`, `device_age`) |
+| `id` | the identifier |
+| `login_url`, `consent_url` | where the dispatcher sends the browser for the step's login and consent |
+| `logout_url` | where it sends the browser at logout; without it, the app is not notified |
+| `method` | the `amr` value the app brings (`pwd`, `otp`, `oidc`…) |
+| `auth_mode` | how the app is recognized on the emulated API: `network`, by its addresses (the default). `mtls`, by its client certificate, is accepted but not served yet: the dispatcher does not serve TLS, and refuses every call from such an app (a warning says so at startup) |
+| `allowed_sources` | in `network` mode, the app's addresses; empty, those of `security.emulated_api_authorized_hosts` |
+| `client_cert_fingerprint` | in `mtls` mode, the SHA-256 fingerprint of its certificate |
+| `receive_claims` | the previous steps' claims the app receives; without the key, all of them for a new app; `[]`, none; `~`, all (on an app that had a list, with the warning `bootstrap.claims_widened`) |
+| `skip_check_url`, `skip_check_key` (or `skip_check_key_file`), `skip_check_signals` | the pre-check: the app's URL, its 32-byte key (encrypted in the database, absent from `config dump`), the browser signals it receives (`ip` or `full_ip`, `user_agent`, `client_hints`, `accept_language`, `device_age`) |
 
-### Les flows (`flows`)
+### Flows (`flows`)
 
-| Clé | Sens |
+| Key | Meaning |
 | --- | --- |
-| `id` | l'identifiant |
-| `enabled` | vrai par défaut ; faux, le flow n'est pas offert |
-| `title`, `description`, `icon_url` | par langue (`{ fr: …, en: … }`) ; l'icône relative se cherche dans le thème |
-| `acr` | l'acr envoyé à Hydra à la fin ; un client qui envoie des `acr_values` ne se voit offrir que les flows dont l'acr y figure, s'il y en a (aucun : tous restent offerts, ou le login est rejeté sous `acr_values_mode: require`). Pour imposer un flow, le client met `urn:hydra-dispatcher:preferred-app:<id du flow>` dans ses `acr_values` |
-| `steps` | les étapes, chacune `{ id: <app>, order: <position> }`, et éventuellement `subject_check` (`none` par défaut, `equal`, ou `claim:<nom>`) et `skip_check: true` (jamais sur la première étape) |
-| `skip_check_allowed_acr` | les `acr_values` sous lesquelles une étape peut être sautée, quand le client demande l'acr que le flow enverra : le sien, ou à défaut le nombre d'étapes plafonné à 2 (une étape sautée compte). Des `acr_values` que le flow n'enverra pas, offertes à tous les flows faute d'en trouver un qui les déclare, n'empêchent pas le saut |
+| `id` | the identifier |
+| `enabled` | true by default; false, the flow is not offered |
+| `title`, `description`, `icon_url` | per language (`{ fr: …, en: … }`); a relative icon is looked up in the theme |
+| `acr` | the acr sent to Hydra at the end; a client that sends `acr_values` is offered only the flows whose acr is among them, if there are any (none: all remain offered, or the login is rejected under `acr_values_mode: require`). To impose a flow, the client puts `urn:hydra-dispatcher:preferred-app:<flow id>` in its `acr_values` |
+| `steps` | the steps, each `{ id: <app>, order: <position> }`, and optionally `subject_check` (`none` by default, `equal`, or `claim:<name>`) and `skip_check: true` (never on the first step) |
+| `skip_check_allowed_acr` | the `acr_values` under which a step can be skipped, when the client asks for the acr the flow will send: its own, or failing that the number of steps capped at 2 (a skipped step counts). `acr_values` the flow will not send, offered to every flow for lack of one that declares them, do not prevent the skip |
 
-### Les réglages
+### Settings
 
-À la racine de `dispatcher:`.
+At the root of `dispatcher:`.
 
-| Clé | Défaut | Sens |
+| Key | Default | Meaning |
 | --- | --- | --- |
-| `app_auto_select` | faux | un seul flow possible : choisi d'office, sans page |
-| `consent_auto_accept` | faux | accepter le consent sans écran |
-| `aggregate_amr_from_login_request` | faux | l'amr fait des `amr` que les apps renvoient, plutôt que de leurs méthodes |
-| `challenge_ttl` | `1h` | la durée d'une connexion en cours |
-| `remember`, `login_remember_for` (ou `session_ttl`) | vrai, `24h` | la session que Hydra garde après une connexion |
-| `consent_remember_for` | un mois | la mémoire d'un consentement chez Hydra |
-| `login_accept_webhook_url`, `consent_accept_webhook_url` | | les webhooks ; une URL, ou un programme local : un script shell ou jq, présents dans l'image (`webhooks.md`) |
-| `supported_locales`, `default_locale`, `fallback_locale` | `[fr, en]`, `fr`, `en` | les langues des pages |
-| `skip_scopes` | `equal` | les scopes qu'un client demande, comparés à ceux de la connexion gardée pour réutiliser la session (`skip`) : `equal`, les mêmes ; `subset`, une partie d'entre eux ; `any`, quels qu'ils soient, comme le dispatcher Symfony. La session réutilisée sert les claims de la connexion gardée, réduits aux scopes demandés avec `consent.claims_filter: strict`. Avec des apps qui filtrent leurs claims par scopes, `subset` sous `strict` est le choix sûr : sous `any`, un client qui demande plus de scopes que la connexion gardée ne reçoit que les claims qu'elle a, tant que le cookie vit. `any` convient à des apps qui rendent tous leurs claims quels que soient les scopes, comme hydra-sql avec `FILTER_CLAIMS_BY_SCOPE=false`, ou hydra-oidc |
-| `acr_values_mode` | `prefer` | ce que font des `acr_values` qu'aucun flow ne déclare : `prefer`, tous les flows restent offerts ; `require`, le login est rejeté. Le préfixe du flow préféré n'en fait pas partie |
-| `admin_oidc.*` | | la connexion aux écrans par un fournisseur OpenID Connect : `enabled`, `issuer`, `client_id`, `client_secret`, `scopes`, `username_claim`, `required_acr`, `auto_create`, et, pour un fournisseur sans découverte, `authorization_endpoint`, `token_endpoint`, `jwks_uri`. Ce sont des clés à point, à la racine de `dispatcher:` (`admin_oidc.enabled: true`), pas un bloc `admin_oidc:` imbriqué, refusé comme clé inconnue |
+| `app_auto_select` | false | a single possible flow: picked automatically, without the page |
+| `consent_auto_accept` | false | accept the consent without a screen |
+| `aggregate_amr_from_login_request` | false | the amr made of the `amr` the apps send back, rather than of their methods |
+| `challenge_ttl` | `1h` | the lifetime of a sign-in in progress |
+| `remember`, `login_remember_for` (or `session_ttl`) | true, `24h` | the session Hydra keeps after a sign-in |
+| `consent_remember_for` | one month | how long Hydra remembers a consent |
+| `login_accept_webhook_url`, `consent_accept_webhook_url` | | the webhooks; a URL, or a local program: a shell or jq script, both available in the image (`webhooks.md`) |
+| `supported_locales`, `default_locale`, `fallback_locale` | `[fr, en]`, `fr`, `en` | the languages of the pages |
+| `skip_scopes` | `equal` | the scopes a client asks for, compared with those of the kept sign-in to reuse the session (`skip`): `equal`, the same ones; `subset`, some of them; `any`, whatever they are, as the Symfony dispatcher did. The reused session serves the claims of the kept sign-in, narrowed to the requested scopes with `consent.claims_filter: strict`. With apps that filter their claims by scope, `subset` under `strict` is the safe choice: under `any`, a client that asks for more scopes than the kept sign-in receives only the claims it has, as long as the cookie lives. `any` suits apps that return all their claims whatever the scopes, such as hydra-sql with `FILTER_CLAIMS_BY_SCOPE=false`, or hydra-oidc |
+| `acr_values_mode` | `prefer` | what `acr_values` that no flow declares do: `prefer`, every flow remains offered; `require`, the login is rejected. The preferred-flow prefix is not one of them |
+| `admin_oidc.*` | | sign-in to the screens through an OpenID Connect provider: `enabled`, `issuer`, `client_id`, `client_secret`, `scopes`, `username_claim`, `required_acr`, `auto_create`, and, for a provider without discovery, `authorization_endpoint`, `token_endpoint`, `jwks_uri`. These are dotted keys, at the root of `dispatcher:` (`admin_oidc.enabled: true`), not a nested `admin_oidc:` block, which is refused as an unknown key |
 
-Un réglage retiré de la graine garde sa valeur en base ; `~` le remet à son défaut.
+A setting removed from the seed keeps its value in the database; `~` resets it to its default.
 
-### Les clients de l'API (`oauth2_clients`) et les scopes (`scopes`)
+### API clients (`oauth2_clients`) and scopes (`scopes`)
 
-- `oauth2_clients` : `{ id, secret (ou secret_file), scopes }`, les clients de `/admin/v1` ; leurs scopes parmi `admin:apps`, `admin:flows`, `admin:settings`, `admin:clients`, `admin:scopes`, `admin:read`, `admin:debug` ; sans la clé, `admin:flows` seul, comme dans le Symfony.
-- `scopes` : le catalogue des scopes métier, `{ name, label, claims: [{ claim, label }] }`, qui dit quels claims chaque scope couvre et comment l'écran de consentement les nomme.
+- `oauth2_clients`: `{ id, secret (or secret_file), scopes }`, the clients of `/admin/v1`; their scopes among `admin:apps`, `admin:flows`, `admin:settings`, `admin:clients`, `admin:scopes`, `admin:read`, `admin:debug`; without the key, `admin:flows` only, as in the Symfony dispatcher.
+- `scopes`: the catalogue of business scopes, `{ name, label, claims: [{ claim, label }] }`, which says which claims each scope covers and how the consent screen names them.
 
-## Les variables du dispatcher Symfony
+## The Symfony dispatcher's variables
 
-Jusqu'à la version 2.0, une variable du Symfony restée dans l'environnement est lue en repli, avec un avertissement qui nomme la clé à fixer, quand ni le fichier ni une variable `DISPATCHER_*` ne fixe la clé. Une variable que le fichier cite par `${VAR}` lui appartient. Une variable du Symfony qu'une clé fixée rend inutile est signalée aussi.
+Until version 2.0, a Symfony variable left in the environment is read as a fallback, with a warning that names the key to set, when neither the file nor a `DISPATCHER_*` variable sets the key. A variable the file references with `${VAR}` belongs to the file. A Symfony variable that a set key makes useless is warned about too.
 
-| Variable du Symfony | Clé |
+| Symfony variable | Key |
 | --- | --- |
-| `BASE_URL` (ou `BASE_PATH` et `SERVER_NAME`) | `server.base_url` : un `BASE_URL` absolu ; sinon un `BASE_PATH` absolu ; sinon `SERVER_NAME`, une seule adresse `http(s)://`, suivie du chemin `BASE_PATH` |
+| `BASE_URL` (or `BASE_PATH` and `SERVER_NAME`) | `server.base_url`: an absolute `BASE_URL`; else an absolute `BASE_PATH`; else `SERVER_NAME`, a single `http(s)://` address, followed by the path `BASE_PATH` |
 | `COOKIE_PATH` | `server.cookie_path` |
-| `TRUSTED_PROXIES` | `server.trusted_proxies` (`REMOTE_ADDR` est retiré, et refusé seul ; `PRIVATE_SUBNETS` vaut les réseaux privés) |
+| `TRUSTED_PROXIES` | `server.trusted_proxies` (`REMOTE_ADDR` is dropped, and refused alone; `PRIVATE_SUBNETS` stands for the private networks) |
 | `HYDRA_ADMIN_BASE_URL` | `hydra.admin_url` |
-| `HYDRA_HTTP_MAX_DURATION` | `hydra.timeout`, en secondes |
-| `HYDRA_ADMIN_AUTHORIZED_HOSTS` | `security.admin_authorized_hosts` (pas l'API émulée, à déclarer à part) |
-| `REDIS_DSN` | `state.redis_dsn` (ses options propres à Symfony sont refusées) |
+| `HYDRA_HTTP_MAX_DURATION` | `hydra.timeout`, in seconds |
+| `HYDRA_ADMIN_AUTHORIZED_HOSTS` | `security.admin_authorized_hosts` (not the emulated API, to declare separately) |
+| `REDIS_DSN` | `state.redis_dsn` (its Symfony-specific options are refused) |
 | `DATABASE_URL` | `store.dsn` |
 | `OAUTH2_PRIVATE_KEY`, `OAUTH2_PUBLIC_KEY`, `OAUTH2_TOKEN_TTL` | `admin.api.private_key`, `.public_key`, `.token_ttl` |
 | `ADMIN_UI_ENABLED` | `admin.ui.enabled` |
-| `WEBHOOK_PROCESS_TIMEOUT` | `webhooks.process_timeout`, en secondes |
-| `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | `observability.sentry.*` (`sample_rate` vaut 1 par défaut, là où le Symfony envoyait 0,25 des erreurs) |
+| `WEBHOOK_PROCESS_TIMEOUT` | `webhooks.process_timeout`, in seconds |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | `observability.sentry.*` (`sample_rate` is 1 by default, where Symfony sent 0.25 of the errors) |
 
-Sans équivalent : `OAUTH2_ADMIN_CLIENT_ID` et `OAUTH2_ADMIN_CLIENT_SECRET` (il n'y a plus de client implicite de l'API : le déclarer dans `oauth2_clients`), `DEFAULT_LOCALE` et `APP_LOCALES` (les réglages `default_locale` et `supported_locales`). Les variables de PHP, de FrankenPHP ou de Caddy ne veulent rien dire ici, et sont signalées une fois.
+No equivalent: `OAUTH2_ADMIN_CLIENT_ID` and `OAUTH2_ADMIN_CLIENT_SECRET` (there is no implicit API client any more: declare it in `oauth2_clients`), `DEFAULT_LOCALE` and `APP_LOCALES` (the settings `default_locale` and `supported_locales`). The variables of PHP, FrankenPHP or Caddy mean nothing here, and are warned about once.

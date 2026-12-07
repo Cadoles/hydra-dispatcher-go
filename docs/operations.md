@@ -1,147 +1,147 @@
-# Exploiter le dispatcher
+# Operating the dispatcher
 
-Ce document s'adresse à qui fait tourner le dispatcher : ce qu'il montre de lui (sondes, métriques, journaux, erreurs, traces), les alertes à poser, comment ouvrir un debug à chaud, et que faire devant chaque code d'erreur. Il suppose lus `overview.md` et `deployment.md`. La rotation des clés a son document, `rotation.md`.
+This document is for whoever runs the dispatcher: what it shows of itself (probes, metrics, logs, errors, traces), the alerts to set up, how to open a live debug window, and what to do about each error code. It assumes `overview.md` and `deployment.md` have been read. Key rotation has its own document, `rotation.md`.
 
-## Les sondes
+## Probes
 
-- **`/health`** : le processus répond. C'est la sonde de vie. La commande `hydra-dispatcher healthcheck` l'interroge, pour le `HEALTHCHECK` d'un conteneur. Elle trouve le port dans le fichier de `DISPATCHER_CONFIG` (`server.listen`) : dans un conteneur, donner le fichier par cette variable plutôt que par `-config`.
-- **`/ready`** : 200 dès que l'instance sert, 503 seulement pendant son arrêt (`server.drain_delay`).
-  - Sa réponse dit l'état de Hydra, de la base et de Redis, vérifiés en 2 s au plus. Le journal le dit aussi, à chaque changement, ainsi que la métrique `hydra_dispatcher_ready_check_up{check}`.
-  - Ces vérifications ne changent pas le code de `/ready` : une dépendance commune à toutes les instances les retirerait toutes à la fois, alors qu'une instance qui reste montre à l'usager une page d'erreur claire (E1004 pour Hydra).
-  - La sonde doit attendre plus de 2 s.
+- **`/health`**: the process answers. It is the liveness probe. The command `hydra-dispatcher healthcheck` queries it, for a container's `HEALTHCHECK`. It finds the port in the file of `DISPATCHER_CONFIG` (`server.listen`): in a container, give the file through this variable rather than through `-config`.
+- **`/ready`**: 200 as soon as the instance serves, 503 only while it stops (`server.drain_delay`).
+  - Its answer gives the state of Hydra, the database and Redis, checked within 2 s at most. The log says it too, at each change, and so does the metric `hydra_dispatcher_ready_check_up{check}`.
+  - These checks do not change the status code of `/ready`: a dependency shared by every instance would otherwise take them all out at once, whereas an instance that stays up shows the user a clear error page (E1004 for Hydra).
+  - The probe's timeout must be over 2 s.
 
-## Les métriques
+## Metrics
 
-`/metrics`, au format Prometheus (OpenMetrics sur demande), sur le port du service ou sur un port à part (`observability.metrics.listen`), joignable depuis `security.metrics_authorized_hosts`. Les valeurs sont celles de l'instance, en mémoire : une collecte ne touche ni Redis ni la base. Toutes commencent par `hydra_dispatcher_`.
+`/metrics`, in Prometheus format (OpenMetrics on request), on the service port or on a separate port (`observability.metrics.listen`), reachable from `security.metrics_authorized_hosts`. The values are the instance's, in memory: a scrape touches neither Redis nor the database. All of them start with `hydra_dispatcher_`.
 
-| Métrique | Labels | Ce qu'elle compte |
+| Metric | Labels | What it counts |
 | --- | --- | --- |
-| **Les connexions** | | |
-| `login_requests_total` | `flow`, `outcome` | les login : `displayed` (la page de choix), `accepted`, `invalid_challenge`, `session_missing`. Une session absente ou expirée n'a plus de flow : elle compte sous `flow="none"` |
-| `consent_requests_total` | `flow`, `outcome` | les consent : `displayed`, `accepted`, `skip_accepted` (accepté par le skip, sans écran), `rejected`, `invalid_challenge`, `session_missing` |
-| `flow_starts_total` | `flow`, `trigger` | les flows démarrés : par la page de choix, ou d'office |
-| `auth_duration_seconds` | `outcome` | du début d'un flow à l'accept du login chez Hydra |
-| `skip_total` | `kind`, `result` | les skips de Hydra, honorés ou non |
-| `step_requests_total` | `app`, `kind`, `outcome` | le trafic des login apps sur l'API émulée |
-| `step_skips_total` | `app`, `result` | les vérifications préalables d'une étape |
-| `logout_propagations_total` | `app`, `result` | la déconnexion propagée aux apps |
-| `consent_resubmits_total` | `result` | les retours sur un consent déjà fini |
+| **Sign-ins** | | |
+| `login_requests_total` | `flow`, `outcome` | logins: `displayed` (the choice page), `accepted`, `invalid_challenge`, `session_missing`. A missing or expired session has no flow any more: it counts under `flow="none"` |
+| `consent_requests_total` | `flow`, `outcome` | consents: `displayed`, `accepted`, `skip_accepted` (accepted by the skip, without a screen), `rejected`, `invalid_challenge`, `session_missing` |
+| `flow_starts_total` | `flow`, `trigger` | flows started: from the choice page, or automatically |
+| `auth_duration_seconds` | `outcome` | from the start of a flow to the login accept at Hydra |
+| `skip_total` | `kind`, `result` | Hydra's skips, honoured or not |
+| `step_requests_total` | `app`, `kind`, `outcome` | the login apps' traffic on the emulated API |
+| `step_skips_total` | `app`, `result` | the pre-checks of a step |
+| `logout_propagations_total` | `app`, `result` | logout propagated to the apps |
+| `consent_resubmits_total` | `result` | returns to a consent already finished |
 | **Hydra** | | |
-| `hydra_requests_total` | `operation`, `status_class` | les appels à l'admin de Hydra : `2xx`, `4xx`, `5xx`, `error` (une erreur de réseau), `canceled` (la requête de l'usager abandonnée) |
-| `hydra_request_duration_seconds` | `operation` | leur latence |
-| `hydra_errors_total` | `operation`, `flow` | les appels qui ont fait échouer une page |
-| `hydra_rejected_total` | `reason` | les appels refusés par la contre-pression (`hydra.max_in_flight`) ou hors délai |
-| `hydra_in_flight` | | les appels en cours |
-| `challenge_validations_total` | `mode`, `result` | les challenges de Hydra lus : `decrypt` (déchiffrés) ou `fallback` (par l'admin) ; `ok`, `expired`, `invalid`, `decrypt_error` |
-| **Le store d'état, la configuration, les webhooks** | | |
-| `state_operation_duration_seconds`, `state_errors_total` | `op` | Redis : latence, erreurs |
-| `state_conflicts_total` | | les écritures conditionnelles rejouées |
-| `acr_values_unmet_total` | | les connexions dont aucun flow ne déclare les `acr_values` demandées, tous les flows offerts (`acr_values_mode: prefer`) ; le journal `flow.acr_values_unmet` dit lesquelles, et le client |
-| `config_last_refresh_timestamp_seconds`, `config_refresh_errors_total` | | la dernière relecture réussie de la configuration (toutes les 60 s), les échecs |
-| `encrypted_values` | `kid` | les valeurs chiffrées en base, par clé : dit quand plus rien n'est sous une ancienne clé (`rotation.md`) |
-| `webhook_duration_seconds` | `kind`, `outcome` | les webhooks : latence, `ok` ou `error` |
-| **Le HTTP, la sécurité, l'instance** | | |
-| `http_requests_total` | `route`, `method`, `status_class` | le trafic par route |
-| `http_request_duration_seconds` | `route` | la latence par route |
-| `http_requests_in_flight` | | les requêtes en cours |
-| `ip_filter_rejections_total` | `surface` | les refus des allowlists |
-| `failure_rate_limited_total` | `surface` | les refus de la limite des échecs |
-| `admin_rate_limited_total` | | les refus de la limite de l'API d'administration |
-| `audit_dropped_total` | | les lignes du journal d'audit perdues |
-| `ready_check_up` | `check` | 1 si la dépendance répond (`hydra`, `database`, `state`) |
-| `build_info` | `version`… | la version déployée |
+| `hydra_requests_total` | `operation`, `status_class` | calls to Hydra's admin API: `2xx`, `4xx`, `5xx`, `error` (a network error), `canceled` (the user's request abandoned) |
+| `hydra_request_duration_seconds` | `operation` | their latency |
+| `hydra_errors_total` | `operation`, `flow` | the calls that made a page fail |
+| `hydra_rejected_total` | `reason` | the calls refused by back-pressure (`hydra.max_in_flight`) or out of time |
+| `hydra_in_flight` | | the calls in progress |
+| `challenge_validations_total` | `mode`, `result` | Hydra's challenges read: `decrypt` (decrypted) or `fallback` (through the admin API); `ok`, `expired`, `invalid`, `decrypt_error` |
+| **The state store, the configuration, the webhooks** | | |
+| `state_operation_duration_seconds`, `state_errors_total` | `op` | Redis: latency, errors |
+| `state_conflicts_total` | | conditional writes replayed |
+| `acr_values_unmet_total` | | sign-ins for which no flow declares the requested `acr_values`, every flow offered (`acr_values_mode: prefer`); the log line `flow.acr_values_unmet` says which ones, and the client |
+| `config_last_refresh_timestamp_seconds`, `config_refresh_errors_total` | | the last successful reload of the configuration (every 60 s), the failures |
+| `encrypted_values` | `kid` | the encrypted values in the database, per key: tells when nothing is left under an old key (`rotation.md`) |
+| `webhook_duration_seconds` | `kind`, `outcome` | the webhooks: latency, `ok` or `error` |
+| **HTTP, security, the instance** | | |
+| `http_requests_total` | `route`, `method`, `status_class` | traffic per route |
+| `http_request_duration_seconds` | `route` | latency per route |
+| `http_requests_in_flight` | | requests in progress |
+| `ip_filter_rejections_total` | `surface` | allowlist refusals |
+| `failure_rate_limited_total` | `surface` | refusals by the failure limit |
+| `admin_rate_limited_total` | | refusals by the admin API's limit |
+| `audit_dropped_total` | | audit log lines lost |
+| `ready_check_up` | `check` | 1 if the dependency answers (`hydra`, `database`, `state`) |
+| `build_info` | `version`… | the deployed version |
 
-Un label qui dépasserait `observability.metrics.max_label_values` valeurs distinctes (200) prend la valeur `other`, pour borner la cardinalité.
+A label that would exceed `observability.metrics.max_label_values` distinct values (200) takes the value `other`, to bound the cardinality.
 
-## Les alertes
+## Alerts
 
-Le dépôt livre des règles d'alerte Prometheus, `deploy/prometheus/alerts.yaml`, vérifiées par `promtool check rules`, et leurs tests, `promtool test rules deploy/prometheus/alerts_test.yaml`. Leurs seuils sont des propositions, à régler d'après la charge mesurée sur le bench.
+The repository ships Prometheus alerting rules, `deploy/prometheus/alerts.yaml`, checked by `promtool check rules`, and their tests, `promtool test rules deploy/prometheus/alerts_test.yaml`. Their thresholds are proposals, to tune from the load measured on the bench.
 
-| Alerte | Quand | Que faire |
+| Alert | When | What to do |
 | --- | --- | --- |
-| `HydraDispatcherHydraErrors` | plus de 5 % d'appels à Hydra en échec, 5 min | les usagers voient E1004. Regarder Hydra, son admin, sa base |
-| `HydraDispatcherHydraSaturated` | des appels à Hydra refusés, 5 min | Hydra répond trop lentement pour la charge : le regarder, puis seulement relever `hydra.max_in_flight` ou `hydra.timeout` |
-| `HydraDispatcherSlow` | p99 des pages et de l'API émulée au-dessus de 500 ms, 10 min | chercher la dépendance lente : `hydra_request_duration_seconds`, `state_operation_duration_seconds`, `webhook_duration_seconds` |
-| `HydraDispatcherDependencyDown` | `ready_check_up` à 0, 5 min | la dépendance nommée ne répond pas |
-| `HydraDispatcherStateErrors` | Redis en erreur, 5 min | les connexions en cours échouent (E1000). Regarder Redis, `state.redis_dsn` |
-| `HydraDispatcherStateConflicts` | plus d'une écriture rejouée par seconde, 10 min | beaucoup de requêtes concurrentes sur les mêmes flows (doubles envois, rechargements) ; un excès durable finit en E1007 |
-| `HydraDispatcherDecryptErrors` | des challenges indéchiffrables | `hydra.system_secrets` ou `hydra.version` ne suivent plus Hydra (`rotation.md`). Rien ne casse : ces challenges passent par l'admin de Hydra |
-| `HydraDispatcherConfigStale` | une instance n'a pas relu sa configuration depuis 5 min | la base ne lui répond plus : les changements de l'admin ne l'atteignent pas |
-| `HydraDispatcherFlowAbandons` | plus de 10 % des login d'un flow reviennent sur un flow fini, 15 min (hors `flow="none"`) | une login app du flow renvoie mal ses usagers, ou ils reviennent en arrière |
-| `HydraDispatcherSessionsLost` | plus de 10 % des login, tous flows confondus, perdent leur session, 15 min | les usagers voient E1002 : leur demande a expiré chez Hydra avant leur retour (son `ttl.login_consent_request`), ou une login app renvoie mal. Un `challenge_ttl` dépassé, lui, renvoie l'usager au client sans E1002 |
-| `HydraDispatcherWebhookErrors` | un webhook échoue, 5 min | les usagers voient E1006 : regarder le récepteur |
-| `HydraDispatcherAuditDropped` | des lignes d'audit perdues | la sortie de l'audit bloque ou échoue (`observability.audit.output`) |
+| `HydraDispatcherHydraErrors` | over 5 % of calls to Hydra failing, 5 min | users see E1004. Look at Hydra, its admin API, its database |
+| `HydraDispatcherHydraSaturated` | calls to Hydra refused, 5 min | Hydra answers too slowly for the load: look at it, and only then raise `hydra.max_in_flight` or `hydra.timeout` |
+| `HydraDispatcherSlow` | p99 of the pages and the emulated API above 500 ms, 10 min | look for the slow dependency: `hydra_request_duration_seconds`, `state_operation_duration_seconds`, `webhook_duration_seconds` |
+| `HydraDispatcherDependencyDown` | `ready_check_up` at 0, 5 min | the named dependency does not answer |
+| `HydraDispatcherStateErrors` | Redis in error, 5 min | sign-ins in progress fail (E1000). Look at Redis, `state.redis_dsn` |
+| `HydraDispatcherStateConflicts` | more than one replayed write per second, 10 min | many concurrent requests on the same flows (double submissions, reloads); a lasting excess ends in E1007 |
+| `HydraDispatcherDecryptErrors` | challenges that cannot be decrypted | `hydra.system_secrets` or `hydra.version` no longer follow Hydra (`rotation.md`). Nothing breaks: these challenges go through Hydra's admin API |
+| `HydraDispatcherConfigStale` | an instance has not reloaded its configuration for 5 min | the database no longer answers it: the admin's changes do not reach it |
+| `HydraDispatcherFlowAbandons` | over 10 % of a flow's logins come back to a finished flow, 15 min (excluding `flow="none"`) | a login app of the flow sends its users back wrongly, or they go back |
+| `HydraDispatcherSessionsLost` | over 10 % of logins, all flows together, lose their session, 15 min | users see E1002: their request expired at Hydra before they came back (its `ttl.login_consent_request`), or a login app sends them back wrongly. An exceeded `challenge_ttl`, on the other hand, sends the user back to the client without E1002 |
+| `HydraDispatcherWebhookErrors` | a webhook fails, 5 min | users see E1006: look at the receiver |
+| `HydraDispatcherAuditDropped` | audit lines lost | the audit output blocks or fails (`observability.audit.output`) |
 
-Le tableau de bord Grafana viendra avec la mesure de charge du bench. Il suivra le parcours : trafic et résultats par flow, durée des authentifications, Hydra, Redis, webhooks, santé des instances.
+The Grafana dashboard will come with the bench's load measurement. It will follow the journey: traffic and outcomes per flow, authentication duration, Hydra, Redis, webhooks, instance health.
 
-## Les journaux
+## Logs
 
-Trois journaux en lignes JSON, sur la sortie standard, distingués par `log_type`. Chaque ligne d'une requête porte son `trace_id`.
+Three logs as JSON lines, on standard output, told apart by `log_type`. Each line of a request carries its `trace_id`.
 
-- **`app`**, le service : démarrage, configuration, erreurs, avertissements (`config.warning`). Son niveau est `observability.log_level` (`info` par défaut).
-- **`access`**, une ligne par requête, sauf les sondes et `/metrics`. Sa part est réglée par `observability.access_log_sample`.
-- **`audit`**, pour un SIEM :
-  - ce qu'il trace : les authentifications réussies ou échouées, les skips, un subject qui change entre deux étapes, les déconnexions, les refus d'adresse, les changements de configuration et de comptes de l'admin ;
-  - les adresses y sont complètes ;
-  - les subjects sont pseudonymisés par un HMAC (`secrets.audit_key`), sauf `observability.audit.pseudonymize_subject: false` ;
-  - sa sortie : `stdout`, `file:<chemin>` ou `syslog` (`observability.audit.output`) ;
-  - une sortie qui bloque perd des lignes plutôt que de retenir les requêtes : `audit_dropped_total` les compte.
+- **`app`**, the service: startup, configuration, errors, warnings (`config.warning`). Its level is `observability.log_level` (`info` by default).
+- **`access`**, one line per request, except the probes and `/metrics`. Its share is set by `observability.access_log_sample`.
+- **`audit`**, for a SIEM:
+  - what it records: successful or failed authentications, skips, a subject that changes between two steps, logouts, address refusals, changes to the configuration and to the admin accounts;
+  - addresses are complete there;
+  - subjects are pseudonymized by an HMAC (`secrets.audit_key`), unless `observability.audit.pseudonymize_subject: false`;
+  - its output: `stdout`, `file:<path>` or `syslog` (`observability.audit.output`);
+  - an output that blocks loses lines rather than holding up the requests: `audit_dropped_total` counts them.
 
-Aucun journal ne contient de secret, de jeton, de cookie, de challenge complet ni de valeur de claim. Les adresses des journaux `app` et `access` sont tronquées par défaut (`observability.log_ip`).
+No log contains a secret, a token, a cookie, a whole challenge or a claim value. Addresses in the `app` and `access` logs are truncated by default (`observability.log_ip`).
 
-## Sentry et les traces
+## Sentry and traces
 
-- **Sentry** (`observability.sentry.dsn`) reçoit ce qui demande une action : les pages E1000 et E1004 à E1007, une panique, une ligne d'erreur. C'est au plus `max_events_per_minute` par instance, regroupé par code et opération. Jamais un subject, un claim, un challenge, un cookie ni une query string. Les lignes `info` et `warn` d'une requête deviennent ses fils d'Ariane.
-- **Les traces** OpenTelemetry (`observability.tracing`, ou les variables `OTEL_*` standard, prioritaires), exportées en OTLP gRPC ou HTTP :
-  - un span par requête, nommé par sa route ;
-  - un span par appel à Hydra ou à un webhook, et par opération sur Redis ;
-  - le `traceparent` d'un proxy ou d'une login app continue sa trace.
+- **Sentry** (`observability.sentry.dsn`) receives what calls for action: the pages E1000 and E1004 to E1007, a panic, an error line. That is at most `max_events_per_minute` per instance, grouped by code and operation. Never a subject, a claim, a challenge, a cookie or a query string. The `info` and `warn` lines of a request become its breadcrumbs.
+- **OpenTelemetry traces** (`observability.tracing`, or the standard `OTEL_*` variables, which win), exported over OTLP gRPC or HTTP:
+  - one span per request, named after its route;
+  - one span per call to Hydra or to a webhook, and per Redis operation;
+  - the `traceparent` of a proxy or a login app continues its trace.
 
-  Désactivées par défaut, pour un coût presque nul.
+  Off by default, at almost no cost.
 
-## Le debug à chaud
+## Live debug
 
-Pour voir les lignes `debug` du journal `app` sans redéployer, une **fenêtre de debug** s'ouvre sur toutes les instances à la fois, le temps choisi : 15 min par défaut, au plus `observability.debug_max_duration` (1 h). Elle peut se limiter à un flow, une app ou une trace : les champs `flow`, `app` et `traceId` de l'API. Puis le niveau configuré revient.
+To see the `debug` lines of the `app` log without redeploying, a **debug window** opens on every instance at once, for the chosen time: 15 min by default, at most `observability.debug_max_duration` (1 h). It can be limited to a flow, an app or a trace: the API's `flow`, `app` and `traceId` fields. Then the configured level comes back.
 
-- Par l'écran : `/admin/log-level`, avec le rôle `admin`.
-- Par l'API : `PUT /admin/v1/log-level`, avec le scope `admin:debug`.
+- From the screen: `/admin/log-level`, with the `admin` role.
+- From the API: `PUT /admin/v1/log-level`, with the `admin:debug` scope.
 
   ```json
   { "debug": { "duration": "15m", "flow": "sql-2fa" } }
   ```
 
-  `{"debug": null}` la ferme.
+  `{"debug": null}` closes it.
 
-Les lignes de debug portent des noms, jamais de valeurs.
+Debug lines carry names, never values.
 
-## Les codes d'erreur
+## Error codes
 
-Une page d'erreur montre un code et l'identifiant de trace de la requête : chercher ce `trace_id` dans les journaux mène à la cause. Un usager isolé n'a qu'à recommencer depuis l'application. Ce qui demande une action, c'est un code qui revient en nombre.
+An error page shows a code and the request's trace identifier: searching the logs for this `trace_id` leads to the cause. An isolated user only has to start again from the application. What calls for action is a code that comes back in numbers.
 
-| Code | HTTP | Cause | En nombre |
+| Code | HTTP | Cause | In numbers |
 | --- | --- | --- | --- |
-| E1000 | 500 | erreur interne, le plus souvent Redis | `state_errors_total`, le journal `app` |
-| E1001 | 400 | challenge invalide : forgé, ou scellé par un secret que Hydra a retiré | une attaque (`failure_rate_limited_total`), ou une rotation des `secrets.system` trop rapide |
-| E1002 | 400 | session absente ou expirée : connexion trop longue, autre navigateur, retour en arrière, cookie perdu | les alertes `HydraDispatcherSessionsLost` et `HydraDispatcherFlowAbandons` |
-| E1003 | 400 | skip invalide : la mémoire du skip ne correspond pas à la demande de Hydra | rare : le journal `app` |
-| E1004 | 502 | Hydra injoignable, ou sa réponse inexploitable | l'alerte `HydraDispatcherHydraErrors` |
-| E1005 | 500 | configuration incohérente : un flow nomme une app qui n'existe pas | l'admin : corriger le flow |
-| E1006 | 502 | un webhook a échoué | l'alerte `HydraDispatcherWebhookErrors` : le récepteur |
-| E1007 | 500 | état d'un flow invalide, ou conflit d'écriture qui persiste | l'alerte `HydraDispatcherStateConflicts`, le journal `app` |
-| E1008 | 403 | jeton CSRF invalide : page ouverte trop longtemps, cookies bloqués | une page d'un autre site qui poste vers le dispatcher |
+| E1000 | 500 | internal error, most often Redis | `state_errors_total`, the `app` log |
+| E1001 | 400 | invalid challenge: forged, or sealed by a secret Hydra has removed | an attack (`failure_rate_limited_total`), or a rotation of `secrets.system` that is too fast |
+| E1002 | 400 | session missing or expired: sign-in too long, another browser, going back, lost cookie | the alerts `HydraDispatcherSessionsLost` and `HydraDispatcherFlowAbandons` |
+| E1003 | 400 | invalid skip: the skip memory does not match Hydra's request | rare: the `app` log |
+| E1004 | 502 | Hydra unreachable, or its answer unusable | the alert `HydraDispatcherHydraErrors` |
+| E1005 | 500 | inconsistent configuration: a flow names an app that does not exist | the admin: fix the flow |
+| E1006 | 502 | a webhook failed | the alert `HydraDispatcherWebhookErrors`: the receiver |
+| E1007 | 500 | invalid flow state, or a write conflict that persists | the alert `HydraDispatcherStateConflicts`, the `app` log |
+| E1008 | 403 | invalid CSRF token: page open too long, cookies blocked | a page from another site that posts to the dispatcher |
 
-## Les limites
+## Limits
 
-- **Les échecs par adresse** : au-delà de `security.failure_rate_limit` (20 par minute par défaut), une adresse qui forge des challenges ou des jetons CSRF reçoit 429 pendant 5 min. Le compte est en mémoire, par instance ; une adresse IPv6 compte par /64. Ne comptent pas : un challenge expiré, les appels de l'API émulée (une login app y porte le challenge de n'importe quel navigateur), ni ce que la page d'un autre site fait charger (`Sec-Fetch-Dest` autre que `document`).
-- **L'API d'administration** : `admin.api.rate_limit_per_minute` par adresse (100).
-- **Hydra** : `hydra.max_in_flight` appels simultanés (512). Au-delà, l'appel n'est pas fait : page E1004, en 503, et `hydra_rejected_total` compte le refus.
+- **Failures per address**: beyond `security.failure_rate_limit` (20 per minute by default), an address that forges challenges or CSRF tokens gets 429 for 5 min. The count is in memory, per instance; an IPv6 address counts per /64. Not counted: an expired challenge, the emulated API's calls (a login app carries the challenge of any browser there), or what another site's page makes the browser load (`Sec-Fetch-Dest` other than `document`).
+- **The admin API**: `admin.api.rate_limit_per_minute` per address (100).
+- **Hydra**: `hydra.max_in_flight` concurrent calls (512). Beyond that, the call is not made: page E1004, with 503, and `hydra_rejected_total` counts the refusal.
 
-## L'arrêt et la configuration
+## Shutdown and configuration
 
-- **À l'arrêt** (SIGTERM), une instance répond 503 sur `/ready` pendant `server.drain_delay` en servant encore. Elle laisse ensuite 6 s aux requêtes en cours, puis coupe les autres.
-- **La configuration** de la base est relue au démarrage, puis toutes les 60 s ; l'instance qui écrit un changement l'applique aussitôt.
-- **Les commandes utiles**, par `kubectl exec deploy/hydra-dispatcher -- /hydra-dispatcher …` :
-  - `config dump` : la configuration de la base, au format de la graine ;
-  - `config diff` : ce que `bootstrap -force` changerait ;
-  - `secrets status` : les valeurs chiffrées et leur clé ;
-  - `admin list`, `client list` : les comptes et les clients de l'API, sans secret.
+- **At shutdown** (SIGTERM), an instance answers 503 on `/ready` for `server.drain_delay` while still serving. It then gives the requests in flight 6 s, and cuts the others.
+- **The configuration** in the database is read at startup, then every 60 s; the instance that writes a change applies it at once.
+- **Useful commands**, through `kubectl exec deploy/hydra-dispatcher -- /hydra-dispatcher …`:
+  - `config dump`: the database's configuration, in the seed format;
+  - `config diff`: what `bootstrap -force` would change;
+  - `secrets status`: the encrypted values and their key;
+  - `admin list`, `client list`: the accounts and the API clients, without secrets.
