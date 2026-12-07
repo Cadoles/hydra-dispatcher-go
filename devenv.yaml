@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://devenv.sh/devenv.schema.json
+inputs:
+  nixpkgs:
+    url: github:cachix/devenv-nixpkgs/rolling
+  # The OIDC client of devenv up, built by devenv.nix.
+  oidc-test-client:
+    url: github:scottbass3/oidc-test-client/v1.2.0
+    flake: false
+
+# The ports of devenv.nix, never the next free one: the client's URL and
+# Hydra's issuer stay put. A port a stopped run left in TIME_WAIT is waited
+# for a while; a port another program holds stops devenv up.
+strict_ports: true
+
+# If you're using non-OSS software, you can set allow_unfree to true.
+# allow_unfree: true
+
+# If you're not willing to allow unsupported packages:
+# allow_unsupported_system: false
+
+# If you're willing to use a package that's vulnerable
+# permitted_insecure_packages:
+#  - "openssl-1.1.1w"
+
+# If you have more than one devenv you can merge them
+#imports:
+# - ./backend

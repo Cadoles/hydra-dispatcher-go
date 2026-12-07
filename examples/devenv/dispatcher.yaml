@@ -1,0 +1,67 @@
+# Configuration of the dispatcher of devenv (devenv.nix): the Postgres, Redis
+# and Hydra of devenv up, and its login app, examples/userpick-app. The ports
+# are those devenv allocates, given by the script dispatcher.
+# Development keys, never to be reused elsewhere.
+server:
+  listen: 127.0.0.1:${DEVENV_DISPATCHER_PORT:-58080}
+  base_url: http://localhost:${DEVENV_DISPATCHER_PORT:-58080}
+  trusted_proxies: []
+# Hydra of nixpkgs, 26.x: its challenges are validated on its admin API
+# (fallback mode), hydra.system_secrets left empty.
+hydra:
+  admin_url: http://127.0.0.1:${DEVENV_HYDRA_ADMIN_PORT:-4445}
+security:
+  admin_authorized_hosts: [127.0.0.0/8, "::1/128"]
+  emulated_api_authorized_hosts: [127.0.0.0/8, "::1/128"]
+secrets:
+  cookie_key: ec6416b72d598f64c0d1096cf64380d80083db47c3ba4e121dc5dac0b7d6415a
+  challenge_key: 1637c02b0a248860c3891584218a4b8eed5ff5ced422c7be026fcd527320ee73
+  webhook_signing_key: 5481cd32e9c38059f85701f6cd33fc9b276217c549e838dfb2b332c006583877
+  encryption_key: 1697fc97390c6ca8688028ff92f80a99f8279fea85f1cc74965d84f0f8b65e9e
+admin:
+  api:
+    private_key: |
+      -----BEGIN PRIVATE KEY-----
+      MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgGVhP/+isaJwVjjPd
+      uP9OEY02z2EWd5nui1ZPaAnh6OyhRANCAASok+L5QY+gy/4RMyE887uRSfS+930k
+      IDjIgx5LlVfRVmX2WiSvYYzE9V5XHvcnKgBMx8OKNYlIdr4silQwALU/
+      -----END PRIVATE KEY-----
+tls:
+  allow_http: true
+store:
+  dsn: postgres://dispatcher:dispatcher@127.0.0.1:${DEVENV_PG_PORT:-55432}/dispatcher?sslmode=disable
+state:
+  redis_dsn: redis://127.0.0.1:${DEVENV_REDIS_PORT:-56379}/0
+serve:
+  migrate: true
+  bootstrap: force
+observability:
+  log_format: text
+
+dispatcher:
+  apps:
+    - id: userpick
+      login_url: http://localhost:${DEVENV_USERPICK_PORT:-58090}/login
+      consent_url: http://localhost:${DEVENV_USERPICK_PORT:-58090}/consent
+      logout_url: http://localhost:${DEVENV_USERPICK_PORT:-58090}/logout
+      method: pwd
+      allowed_sources: [127.0.0.1/32]
+  flows:
+    - id: userpick
+      steps:
+        - id: userpick
+          order: 0
+      title: Pick a user
+      description: Passwordless sign-in, for development
+      icon_url: ~
+  supported_locales: fr,en
+  default_locale: en
+  # Hydra forgets a consent at once, so that the consent screen shows at each
+  # sign-in: a consent it remembers is accepted without it. The session, and
+  # the skip of the login, are kept.
+  consent_remember_for: 1s
+  oauth2_clients:
+    # The client of tests/apiTest.sh, every scope of the admin API.
+    - id: test
+      secret: test
+      scopes: [admin:apps, admin:flows, admin:clients, admin:settings, admin:scopes, admin:read]
