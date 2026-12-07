@@ -19,3 +19,14 @@ cosign.key
 /testdata/capture/
 # Captures set aside while sorting (stale config, manual probes); kept locally only
 /testdata/protocol/**/_discarded/
+
+# Devenv
+.devenv*
+devenv.local.nix
+devenv.local.yaml
+
+# direnv
+.direnv
+
+# pre-commit
+.pre-commit-config.yaml

@@ -265,6 +265,9 @@ go test -race ./...
 docker build --build-arg VERSION=dev -t hydra-dispatcher-go .
 ```
 
+The same without docker, and a stack to sign in through: see
+[Local environment (devenv)](#local-environment-devenv).
+
 The store's integration tests (tag `integration`) need a Postgres 17 built
 with ICU, as the official images are, where they may create databases; the
 tag without `DATABASE_URL` fails. Vet and staticcheck their files too:
@@ -336,6 +339,56 @@ The golden files are rewritten with `-update`; review the diff:
 The full stack (Hydra, login apps, Postgres, Redis) runs from the sibling
 `hydra-dev` repository: `make up-go` there serves this dispatcher, built from
 this checkout, on Hydra 2.1 (`make up-go-hydra22` on 2.2).
+
+## Local environment (devenv)
+
+[devenv](https://devenv.sh) runs the dispatcher locally, without docker, with
+what a sign-in from end to end needs. The real login apps stay hydra-dev's.
+Enter the environment with `devenv shell`, or by `cd` once `devenv allow` was
+run and the shell hook installed (`eval "$(devenv hook zsh)"`).
+
+```sh
+devenv up -d    # in the background; devenv up shows them in a TUI
+```
+
+Then sign in at `http://localhost:58100` as alice, bob or carol.
+
+| Process | Address | |
+| --- | --- | --- |
+| `postgres` | `127.0.0.1:55432` | Postgres 17, role and password `dispatcher` |
+| `redis` | `127.0.0.1:56379` | the state store |
+| `hydra` | `127.0.0.1:4444`, admin `4445` | Hydra 26.x of nixpkgs; the dispatcher validates its challenges in fallback mode |
+| `dispatcher` | `http://localhost:58080` | the configuration and seed of `examples/devenv/dispatcher.yaml` |
+| `userpick` | `http://localhost:58090` | `examples/userpick-app`: signs in as a user picked from a list, without a password |
+| `oidc-client` | `http://localhost:58100` | [oidc-test-client](https://github.com/scottbass3/oidc-test-client), its Hydra client `devenv` registered at each start |
+
+| Script | |
+| --- | --- |
+| `dispatcher` | the binary on that configuration, e.g. `dispatcher bootstrap -dry-run` |
+| `dispatcher-admin` | creates the account `admin` of `/admin`, its password in `examples/devenv/admin-password` |
+| `apitest` | `tests/apiTest.sh` against the dispatcher |
+| `check` | the static checks of the CI and the unit tests |
+| `test-integration` | the integration tests of the CI, on the Postgres and Redis of `devenv up` |
+
+- The dispatcher is built and started again when `cmd`, `internal`, `web`,
+  `go.mod` or the seed change, userpick when its code does; tests aside.
+- The consent screen shows at each sign-in: the seed's `consent_remember_for`
+  makes Hydra forget a consent at once, the session and the skip of the login
+  kept.
+- The pages default to English (`default_locale`), French one click away.
+- The ports are fixed (`strict_ports` in `devenv.yaml`): a port another
+  program holds stops `devenv up`.
+
+devenv's own process manager runs them: `devenv processes attach`, `list`,
+`logs <name>`, `restart <name>` and `down`. For the TUI of process-compose
+instead, a `devenv.local.nix`, untracked:
+
+```nix
+{ process.manager.implementation = "process-compose"; }
+```
+
+then `process-compose attach`, `process-compose process list` and
+`process-compose down`.
 
 ## Releases
 
