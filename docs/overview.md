@@ -78,7 +78,7 @@ An app that works behind Hydra works behind the dispatcher, with a few differenc
 The choice page offers only the enabled flows the client may use:
 
 - a client can be restricted to certain flows (`metadata.dispatcher.flows` of the Hydra client); if none remains, the login is rejected;
-- a client that asks for a level (`acr_values`) is offered only the flows whose acr is among them, if there are any. If no flow declares one, all remain offered, and the acr sent says what was done: OpenID Connect makes `acr_values` a request, not a requirement, and it is up to the client to judge. The setting `acr_values_mode: require` rejects the login in that case (`unmet_authentication_requirements`);
+- a client that asks for a level (`acr_values`) is offered only the flows whose acr is among them, if there are any. If no flow declares any of them, all remain offered, and the acr sent says what was done: OpenID Connect makes `acr_values` a request, not a requirement, and it is up to the client to judge. The setting `acr_values_mode: require` rejects the login in that case (`unmet_authentication_requirements`);
 - a client can designate a flow with the value `urn:hydra-dispatcher:preferred-app:<flow id>` in its `acr_values`: that flow is then *imposed*, without the page, if it is among the offered flows;
 - a single possible flow is picked automatically if `app_auto_select` is true; it is imposed if the client's restriction is what leaves only that one;
 - the last flow chosen in this browser can be preselected.
@@ -123,7 +123,7 @@ An extension, off by default. Before a step that asks for it (never the first on
 
 - The dispatcher sets a device cookie in the browser, and gives each app a value derived from it (`x_dispatcher_device`): an app cannot recognize another app's device.
 - After a successful second factor, the app remembers this value for the user, for as long as it chooses.
-- At the next sign-in, the dispatcher asks it, with a signed call, whether it knows this pair; the app answers with a signed answer. The dispatcher does not ask if the client requires a fresh authentication (`prompt=login`, `max_age`), nor if the client asks for the acr the flow will send (its own, or failing that the number of steps capped at 2) without `skip_check_allowed_acr` allowing it. Any error, any timeout (300 ms), makes the step run normally.
+- At the next sign-in, the dispatcher asks it, with a signed call, whether it knows this pair; the app answers with a signed answer. The dispatcher does not ask when the client requires a fresh authentication (`prompt=login`, `max_age`), or when the client asks for the acr the flow will send (its own, or failing that the number of steps capped at 2) without `skip_check_allowed_acr` allowing it. Any error, any timeout (300 ms), makes the step run normally.
 - The context of the login accept says so: `x_dispatcher_skipped_steps` lists the apps of the skipped steps. The login webhook receives it. Neither the consent webhook nor the client sees it, unless the login webhook copies it under another key of the context, which the consent webhook can turn into a claim.
 
 The reference app (`examples/skipcheck-app`) implements it; the protocol is described in its README.
