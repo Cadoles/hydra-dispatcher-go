@@ -1,5 +1,5 @@
 // Package adminui serves the admin UI, /admin: pages rendered on the server
-// by html/template, styled by Pico CSS without classes (Q119), behind
+// by html/template, styled by its own sheet, admin.css, behind
 // security.admin_authorized_hosts and a session of an admin account (Q120).
 // The admin API, /admin/v1, is internal/admin; the more specific route of the
 // mux takes it.
@@ -30,8 +30,8 @@ import (
 )
 
 // csp is the policy of the pages of the admin: the sheet and the scripts of
-// the dispatcher alone, no inline style or script; the images of Pico are
-// SVG in data:.
+// the dispatcher alone, no inline style or script; data: for the empty icon
+// of the layout.
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; " +
 	"connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"
 
@@ -134,9 +134,8 @@ type UI struct {
 	o      Options
 	mux    *http.ServeMux
 	pages  map[string]*template.Template
-	sheet  asset
 	steps  asset  // the script of the steps of a flow
-	styles asset  // what Pico does not give the admin
+	styles asset  // the sheet of the admin
 	origin string // of server.base_url, for the Origin of a POST
 	base   string // the path of server.base_url, then /admin
 	secure bool
@@ -189,11 +188,6 @@ func New(o Options) (*UI, error) {
 		}
 		ui.pages[name] = t
 	}
-	sheet, err := web.Pico.ReadFile("pico/pico.classless.min.css")
-	if err != nil {
-		return nil, err
-	}
-	ui.sheet = newAsset("text/css; charset=utf-8", sheet)
 	steps, err := web.Admin.ReadFile("admin/steps.js")
 	if err != nil {
 		return nil, err
@@ -205,7 +199,6 @@ func New(o Options) (*UI, error) {
 	}
 	ui.styles = newAsset("text/css; charset=utf-8", styles)
 
-	ui.mux.Handle("GET /admin/static/pico.css", ui.sheet)
 	ui.mux.Handle("GET /admin/static/steps.js", ui.steps)
 	ui.mux.Handle("GET /admin/static/admin.css", ui.styles)
 	ui.mux.Handle("GET /admin", ui.authed(anyRole, ui.dashboard))
@@ -249,7 +242,7 @@ func (ui *UI) Register(mux *http.ServeMux) {
 }
 
 // ServeHTTP answers 404 when the UI is off, 403 outside the allowlist, then
-// routes. No page is cached; the sheet is, by its ETag.
+// routes. No page is cached; the sheet and the script are, by their ETag.
 func (ui *UI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ui.o.Enabled {
 		http.NotFound(w, r)
@@ -283,7 +276,7 @@ const maxForm = 64 << 10
 
 // view is what a page renders.
 type view struct {
-	Title, Base, Asset, Styles, Steps, CSRF, Error, Next, Version, Message string
+	Title, Base, Styles, Steps, CSRF, Error, Next, Version, Message string
 	// SSO offers the login by the identity provider, PasswordLogin the
 	// login by password: the page of login.
 	SSO, PasswordLogin bool
@@ -309,7 +302,7 @@ type view struct {
 }
 
 func (ui *UI) render(w http.ResponseWriter, status int, name string, v view) {
-	v.Base, v.Asset, v.Version = ui.base, ui.base+"/static/pico.css?v="+ui.sheet.etag, ui.o.Version
+	v.Base, v.Version = ui.base, ui.o.Version
 	v.Steps, v.Styles = ui.base+"/static/steps.js?v="+ui.steps.etag, ui.base+"/static/admin.css?v="+ui.styles.etag
 	v.HydraClients, v.APIDocs, v.HydraReadOnly = ui.o.HydraClients != nil, ui.o.APIDocs, ui.o.HydraClientsReadOnly
 	v.Admin = v.Account != nil && v.Account.Role == domain.RoleAdmin

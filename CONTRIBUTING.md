@@ -184,10 +184,10 @@ digest. The scheduled run is the platform's.
   removed, and the image is flattened into one layer.
 - cosign and Trivy in the workflows are updated by hand, checksums included;
   Renovate opens a pull request that names them.
-- Scalar (`web/scalar`) and Pico CSS (`web/pico`) are fetched by their
-  `fetch.sh`, which checks the npm integrity and the file's sha256. Before
-  merging a new version, open the page in a browser and look for CSP
-  violations; the steps are at the top of each script.
+- Scalar (`web/scalar`) is fetched by its `fetch.sh`, which checks the npm
+  integrity and the file's sha256. Before merging a new version, open the
+  page in a browser and look for CSP violations; the steps are at the top of
+  the script.
 
 ### Vulnerability scans
 

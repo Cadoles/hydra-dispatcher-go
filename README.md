@@ -97,5 +97,5 @@ Copyright (C) 2026 Cadoles. hydra-dispatcher-go is free software, under the
 GNU Affero General Public License version 3 or later
 (`AGPL-3.0-or-later`): see [LICENSE](LICENSE).
 
-`web/scalar` (Scalar's API reference) and `web/pico` (Pico CSS) are
-third-party code under the MIT license, each with its notice.
+`web/scalar` (Scalar's API reference) is third-party code under the MIT
+license, with its notice.

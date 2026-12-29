@@ -347,7 +347,7 @@ func (b *browser) login(user, secret, next string) *httptest.ResponseRecorder {
 func TestDisabled(t *testing.T) {
 	r := newRig(t, "http://dispatcher.test")
 	r.ui.o.Enabled = false
-	for _, path := range []string{"/admin", "/admin/login", "/admin/static/pico.css"} {
+	for _, path := range []string{"/admin", "/admin/login", "/admin/static/admin.css"} {
 		if w := r.browser().do(http.MethodGet, path, nil); w.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, w.Code)
 		}
@@ -363,13 +363,13 @@ func TestSurface(t *testing.T) {
 		h.Get("Referrer-Policy") != "same-origin" || !strings.Contains(w.Body.String(), `<link rel="stylesheet" href="/admin/static/admin.css?v=`) {
 		t.Errorf("login page: %d %v", w.Code, h)
 	}
-	css := b.do(http.MethodGet, "/admin/static/pico.css", nil)
+	css := b.do(http.MethodGet, "/admin/static/admin.css", nil)
 	if css.Code != http.StatusOK || css.Header().Get("Content-Type") != "text/css; charset=utf-8" || css.Header().Get("ETag") == "" ||
-		!strings.Contains(css.Body.String(), "Pico CSS") {
+		!strings.Contains(css.Body.String(), ".sidebar") {
 		t.Fatalf("sheet: %d %v", css.Code, css.Header())
 	}
 	b.headers["If-None-Match"] = css.Header().Get("ETag")
-	if again := b.do(http.MethodGet, "/admin/static/pico.css", nil); again.Code != http.StatusNotModified {
+	if again := b.do(http.MethodGet, "/admin/static/admin.css", nil); again.Code != http.StatusNotModified {
 		t.Errorf("sheet again: %d", again.Code)
 	}
 	delete(b.headers, "If-None-Match")
