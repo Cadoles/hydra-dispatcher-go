@@ -35,14 +35,14 @@ Enabled: offered to the users
 {{- with .Errors.For "title"}}<p role="alert"><strong>Title: {{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</strong></p>{{end}}
 {{- with .Errors.For "description"}}<p role="alert"><strong>Description: {{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</strong></p>{{end}}
 {{- with .Errors.For "icon_url"}}<p role="alert"><strong>Icon URL: {{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</strong></p>{{end}}
-<p><small>By locale: those of supported_locales, then the others the flow holds. A title and a description in one locale at least; the icon is optional.</small></p>
+<p><small>By locale: those of supported_locales, then the others the flow holds. A title and a description in one locale at least; the icon is optional, a relative one is looked up in the theme.</small></p>
 {{- range .Form.Texts}}
 <fieldset>
 <legend>{{.Locale}}</legend>
 <input type="hidden" name="locale" value="{{.Locale}}">
 <label>Title <input name="title" value="{{.Title}}"></label>
 <label>Description <textarea name="description" rows="2">{{.Description}}</textarea></label>
-<label>Icon URL <input type="url" name="icon_url" value="{{.IconURL}}"></label>
+<label>Icon URL <input name="icon_url" value="{{.IconURL}}" inputmode="url" spellcheck="false"></label>
 </fieldset>
 {{- end}}
 <h2>Steps</h2>
