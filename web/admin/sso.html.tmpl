@@ -1,8 +1,10 @@
 {{define "content"}}
+<header class="page">
 <hgroup>
 <h1>SSO</h1>
 <p>The login to the admin by an identity provider, by OpenID Connect: the code flow with PKCE.</p>
 </hgroup>
+</header>
 {{template "notice" .}}
 {{- with .Data}}
 {{template "general" .Errors}}
@@ -12,7 +14,7 @@
 <input type="hidden" name="version" value="{{.Form.Version}}">
 <fieldset{{if not $.CanWrite}} disabled{{end}}>
 <label>
-<input type="checkbox" name="admin_oidc.enabled" value="true"{{if .Form.Enabled}} checked{{end}}>
+<input type="checkbox" role="switch" name="admin_oidc.enabled" value="true"{{if .Form.Enabled}} checked{{end}}>
 Enabled: the login page offers the provider
 </label>
 {{template "errors" .Errors.For "admin_oidc.enabled"}}
@@ -70,7 +72,7 @@ Create the account of an identity no account has, in the role viewer
 </fieldset>
 </fieldset>
 {{- if $.CanWrite}}
-<button type="submit">Save</button>
+<div class="form-actions"><button type="submit">Save</button></div>
 {{- end}}
 </form>
 {{- end}}

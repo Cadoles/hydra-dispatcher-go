@@ -18,7 +18,7 @@ func TestLogLevelScreen(t *testing.T) {
 	page := b.do(http.MethodGet, "/admin/log-level", nil).Body.String()
 	for _, want := range []string{"<strong>info</strong>", "No window of debug is open.", `<option value="15m" selected>15m</option>`,
 		`<option value="1h">1h</option>`, `<option value="simple">simple</option>`, `<option value="pwd">pwd</option>`,
-		`<a href="/admin/log-level" aria-current="page">Log level</a>`} {
+		`href="/admin/log-level" aria-current="page"`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("page lacks %s:\n%s", want, page)
 		}

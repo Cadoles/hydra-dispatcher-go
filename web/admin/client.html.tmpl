@@ -1,9 +1,18 @@
 {{define "content"}}
 {{- with .Data}}
+<header class="page">
 <hgroup>
 <h1>{{if .New}}New API client{{else}}API client {{.ID}}{{end}}</h1>
 <p>{{if .New}}Its secret is generated, and shown once on the next page.{{else}}Its secret is never shown again: turn it to have a new one.{{end}}</p>
 </hgroup>
+<div class="actions">
+{{- if and $.CanWrite (not .New)}}
+<a href="{{$.Base}}/clients/{{path .ID}}/rotate" role="button" class="secondary">Turn its secret</a>
+<a href="{{$.Base}}/clients/{{path .ID}}/delete" role="button" class="danger">Delete this client</a>
+{{- end}}
+<a href="{{$.Base}}/clients" role="button" class="secondary">Back to the API clients</a>
+</div>
+</header>
 {{template "notice" $}}
 {{template "general" .Errors}}
 <form method="post" action="{{if .New}}{{$.Base}}/clients{{else}}{{$.Base}}/clients/{{path .ID}}{{end}}">
@@ -26,12 +35,8 @@
 </fieldset>
 </fieldset>
 {{- if $.CanWrite}}
-<button type="submit">{{if .New}}Create, and show its secret{{else}}Save the scopes{{end}}</button>
+<div class="form-actions"><button type="submit">{{if .New}}Create, and show its secret{{else}}Save the scopes{{end}}</button></div>
 {{- end}}
 </form>
-{{- if and $.CanWrite (not .New)}}
-<p><a href="{{$.Base}}/clients/{{path .ID}}/rotate">Turn its secret</a> · <a href="{{$.Base}}/clients/{{path .ID}}/delete">Delete this client</a></p>
-{{- end}}
-<p><a href="{{$.Base}}/clients">Back to the API clients</a></p>
 {{- end}}
 {{end}}

@@ -232,7 +232,7 @@ func TestHydraClientsList(t *testing.T) {
 	page := b.do(http.MethodGet, "/admin/hydra-clients", nil).Body.String()
 	if !strings.Contains(page, `<a href="/admin/hydra-clients/web">web</a>`) || !strings.Contains(page, "2 clients.") ||
 		!strings.Contains(page, "<strong>3 deviations</strong>") || !strings.Contains(page, "at least since 2024-01-01 <strong>to turn</strong>") ||
-		!strings.Contains(page, ">kept</td>") || !strings.Contains(page, `aria-current="page">Hydra clients`) {
+		!strings.Contains(page, ">kept</td>") || !strings.Contains(page, `href="/admin/hydra-clients" aria-current="page"`) {
 		t.Fatalf("list:\n%s", page)
 	}
 	if w := b.do(http.MethodGet, "/admin/hydra-clients?q=web", nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/admin/hydra-clients/web" {

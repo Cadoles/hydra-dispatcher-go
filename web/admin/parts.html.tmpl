@@ -1,5 +1,20 @@
 {{define "notice"}}{{if .Notice}}<p role="status"><ins>{{.Notice}}</ins></p>{{end}}{{end}}
 {{define "general"}}{{range .For ""}}<p role="alert"><strong>{{.}}</strong></p>{{end}}{{end}}
-{{define "errors"}}{{with .}}<small>{{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</small>{{end}}{{end}}
+{{define "errors"}}{{with .}}<small class="error">{{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</small>{{end}}{{end}}
 {{define "methods"}}{{if .PasswordHash}}password{{end}}{{if and .PasswordHash .OIDCSub}} and {{end}}{{if .OIDCSub}}the identity provider{{end}}{{if not (or .PasswordHash .OIDCSub)}}nothing: it cannot log in{{end}}{{end}}
 {{define "flows"}}{{range $i, $f := .}}{{if $i}}, {{end}}{{$f}}{{end}}{{end}}
+{{- /* The icons of the menu, drawn here: no font of icons to load. */}}
+{{define "icon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{{- if eq . "brand"}}<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 6h1a5 5 0 0 1 5 5M9 18h1a5 5 0 0 0 5-5"/>
+{{- else if eq . "dashboard"}}<path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/>
+{{- else if eq . "apps"}}<path d="M9 2v6M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>
+{{- else if eq . "flows"}}<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/>
+{{- else if eq . "scopes"}}<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>
+{{- else if eq . "settings"}}<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>
+{{- else if eq . "hydra"}}<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M14 10h5M14 14h4"/>
+{{- else if eq . "accounts"}}<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 13.5a7 7 0 0 1 4 6.5"/>
+{{- else if eq . "clients"}}<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M14 9l2 2"/>
+{{- else if eq . "sso"}}<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/>
+{{- else if eq . "log"}}<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+{{- else if eq . "docs"}}<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>
+{{- end}}</svg>{{end}}

@@ -3,58 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <meta name="referrer" content="same-origin">
 <title>{{.Title}} · Hydra dispatcher</title>
-<link rel="stylesheet" href="{{.Asset}}">
 <link rel="stylesheet" href="{{.Styles}}">
 <link rel="icon" href="data:,">
 </head>
-<body>
-<header>
-<nav>
-<ul><li><strong>Hydra dispatcher</strong></li></ul>
 {{- if .Account}}
+<body class="app">
+<aside class="sidebar">
+<a class="brand" href="{{.Base}}">{{template "icon" "brand"}}Hydra dispatcher</a>
+<nav aria-label="Menu">
 <ul>
-<li><a href="{{.Base}}"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}>Dashboard</a></li>
-<li><details>
-<summary>Configuration</summary>
+<li><a href="{{.Base}}"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}>{{template "icon" "dashboard"}}Dashboard</a></li>
+</ul>
+<p class="section">Configuration</p>
 <ul>
-<li><a href="{{.Base}}/flows"{{if eq .Nav "flows"}} aria-current="page"{{end}}>Flows</a></li>
-<li><a href="{{.Base}}/apps"{{if eq .Nav "apps"}} aria-current="page"{{end}}>Apps</a></li>
+<li><a href="{{.Base}}/apps"{{if eq .Nav "apps"}} aria-current="page"{{end}}>{{template "icon" "apps"}}Apps</a></li>
+<li><a href="{{.Base}}/flows"{{if eq .Nav "flows"}} aria-current="page"{{end}}>{{template "icon" "flows"}}Flows</a></li>
 {{- if .Admin}}
-<li><a href="{{.Base}}/scopes"{{if eq .Nav "scopes"}} aria-current="page"{{end}}>Scopes</a></li>
-<li><a href="{{.Base}}/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>Settings</a></li>
+<li><a href="{{.Base}}/scopes"{{if eq .Nav "scopes"}} aria-current="page"{{end}}>{{template "icon" "scopes"}}Scopes</a></li>
+<li><a href="{{.Base}}/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>{{template "icon" "settings"}}Settings</a></li>
 {{- end}}
 </ul>
-</details></li>
 {{- if .Admin}}
 {{- if .HydraClients}}
-<li><a href="{{.Base}}/hydra-clients"{{if eq .Nav "hydra"}} aria-current="page"{{end}}>Hydra clients</a></li>
-{{- end}}
-<li><details>
-<summary>Administration</summary>
+<p class="section">Hydra</p>
 <ul>
-<li><a href="{{.Base}}/accounts"{{if eq .Nav "accounts"}} aria-current="page"{{end}}>Accounts</a></li>
-<li><a href="{{.Base}}/clients"{{if eq .Nav "clients"}} aria-current="page"{{end}}>API clients</a></li>
-<li><a href="{{.Base}}/sso"{{if eq .Nav "sso"}} aria-current="page"{{end}}>SSO</a></li>
-<li><a href="{{.Base}}/log-level"{{if eq .Nav "log-level"}} aria-current="page"{{end}}>Log level</a></li>
+<li><a href="{{.Base}}/hydra-clients"{{if eq .Nav "hydra"}} aria-current="page"{{end}}>{{template "icon" "hydra"}}Hydra clients</a></li>
+</ul>
+{{- end}}
+<p class="section">Administration</p>
+<ul>
+<li><a href="{{.Base}}/accounts"{{if eq .Nav "accounts"}} aria-current="page"{{end}}>{{template "icon" "accounts"}}Accounts</a></li>
+<li><a href="{{.Base}}/clients"{{if eq .Nav "clients"}} aria-current="page"{{end}}>{{template "icon" "clients"}}API clients</a></li>
+<li><a href="{{.Base}}/sso"{{if eq .Nav "sso"}} aria-current="page"{{end}}>{{template "icon" "sso"}}SSO</a></li>
+<li><a href="{{.Base}}/log-level"{{if eq .Nav "log-level"}} aria-current="page"{{end}}>{{template "icon" "log"}}Log level</a></li>
+</ul>
 {{- if .APIDocs}}
-<li><a href="{{.Base}}/v1/docs">API documentation</a></li>
-{{- end}}
+<p class="section">Developer</p>
+<ul>
+<li><a href="{{.Base}}/v1/docs">{{template "icon" "docs"}}API documentation</a></li>
 </ul>
-</details></li>
 {{- end}}
-<li><a href="{{.Base}}/account"{{if eq .Nav "account"}} aria-current="page"{{end}}>{{.Account.Username}}</a> <small>({{.Account.Role}})</small></li>
-<li><form method="post" action="{{.Base}}/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Log out</button></form></li>
-</ul>
 {{- end}}
 </nav>
+</aside>
+<div class="content">
+<header class="topbar">
+<a class="user" href="{{.Base}}/account"{{if eq .Nav "account"}} aria-current="page"{{end}}>{{.Account.Username}}<small>{{.Account.Role}}</small></a>
+<form method="post" action="{{.Base}}/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="secondary">Log out</button></form>
 </header>
 <main>
 {{template "content" .}}
 </main>
-<footer><small>{{.Version}}</small></footer>
+<footer>{{.Version}}</footer>
+</div>
+{{- else}}
+<body class="guest">
+<div>
+<main>
+<p class="brand">{{template "icon" "brand"}}Hydra dispatcher</p>
+{{template "content" .}}
+</main>
+<footer>{{.Version}}</footer>
+</div>
+{{- end}}
 </body>
 </html>
 {{end}}

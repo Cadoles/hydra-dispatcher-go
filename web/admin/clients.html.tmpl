@@ -1,26 +1,28 @@
 {{define "content"}}
+<header class="page">
 <hgroup>
 <h1>API clients</h1>
 <p>The clients of the admin API, /admin/v1: their scopes. Their secrets are never shown again.</p>
 </hgroup>
-{{template "notice" .}}
 {{- if .CanWrite}}
-<p><a href="{{.Base}}/clients/_new" role="button">New API client</a></p>
+<div class="actions"><a href="{{.Base}}/clients/_new" role="button">New API client</a></div>
 {{- end}}
+</header>
+{{template "notice" .}}
 {{- with .Data}}
 {{- if .Clients}}
 <div class="overflow-auto">
 <table>
-<thead><tr><th scope="col">Id</th><th scope="col">Scopes</th></tr></thead>
+<thead><tr><th scope="col">Id</th><th scope="col">Scopes</th><th scope="col"><span hidden>Actions</span></th></tr></thead>
 <tbody>
 {{- range .Clients}}
-<tr><td><a href="{{$.Base}}/clients/{{path .ID}}">{{.ID}}</a></td><td>{{range $i, $s := .Scopes}}{{if $i}}, {{end}}{{$s}}{{else}}none{{end}}</td></tr>
+<tr><td><a href="{{$.Base}}/clients/{{path .ID}}">{{.ID}}</a></td><td>{{range $i, $s := .Scopes}}{{if $i}}, {{end}}{{$s}}{{else}}none{{end}}</td><td class="actions"><a href="{{$.Base}}/clients/{{path .ID}}">{{if $.CanWrite}}Edit{{else}}Show{{end}}</a></td></tr>
 {{- end}}
 </tbody>
 </table>
 </div>
 {{- else}}
-<p>No API client yet.</p>
+<article><p>No API client yet.</p></article>
 {{- end}}
 {{- end}}
 {{end}}

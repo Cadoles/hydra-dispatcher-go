@@ -98,7 +98,7 @@ func TestSettingsRefused(t *testing.T) {
 		form := settingsForm(b)
 		form.Set(c.key, c.value)
 		w := b.do(http.MethodPost, "/admin/settings", form)
-		if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "<small>"+c.want+"</small>") ||
+		if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), `<small class="error">`+c.want+"</small>") ||
 			!strings.Contains(w.Body.String(), `name="`+c.key+`" value="`+strings.TrimSpace(c.value)+`" aria-invalid="true">`) {
 			t.Errorf("%s: %d\n%s", name, w.Code, w.Body)
 		}

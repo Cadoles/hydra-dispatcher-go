@@ -23,8 +23,8 @@ func TestAccounts(t *testing.T) {
 	b := r.browser()
 	b.login("alice", password, "")
 	list := b.do(http.MethodGet, "/admin/accounts", nil).Body.String()
-	if !strings.Contains(list, `<a href="/admin/accounts/alice">alice</a> <small>(you)</small></td><td>admin</td><td>password</td>`) ||
-		!strings.Contains(list, `<td>admin</td><td>the identity provider</td>`) || !strings.Contains(list, `href="/admin/new-account"`) {
+	if !strings.Contains(list, `<a href="/admin/accounts/alice">alice</a> <small>(you)</small></td><td><span class="badge on">admin</span></td><td>password</td>`) ||
+		!strings.Contains(list, `<span class="badge on">admin</span></td><td>the identity provider</td>`) || !strings.Contains(list, `href="/admin/new-account"`) {
 		t.Fatalf("list:\n%s", list)
 	}
 	w := b.do(http.MethodPost, "/admin/accounts", accountValues(b, "dora / ops", domain.RoleViewer, "a password long enough", "a password long enough"))

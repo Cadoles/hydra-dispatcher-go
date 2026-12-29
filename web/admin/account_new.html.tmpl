@@ -1,9 +1,13 @@
 {{define "content"}}
 {{- with .Data}}
-<h1>New account</h1>
+<header class="page">
+<hgroup><h1>New account</h1></hgroup>
+<div class="actions"><a href="{{$.Base}}/accounts" role="button" class="secondary">Back to the accounts</a></div>
+</header>
 {{template "general" .Errors}}
 <form method="post" action="{{$.Base}}/accounts">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
+<fieldset>
 <label>Name
 <input name="username" value="{{.Username}}" required maxlength="180" autocomplete="off"{{if .Errors.For "username"}} aria-invalid="true"{{end}}>
 {{template "errors" .Errors.For "username"}}
@@ -29,8 +33,8 @@
 {{template "errors" .Errors.For "oidc_sub"}}
 <small>Its sub at the identity provider, for the login by OIDC; empty for none.</small>
 </label>
-<button type="submit">Create</button>
+</fieldset>
+<div class="form-actions"><button type="submit">Create</button></div>
 </form>
-<p><a href="{{$.Base}}/accounts">Back to the accounts</a></p>
 {{- end}}
 {{end}}

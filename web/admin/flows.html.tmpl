@@ -1,26 +1,28 @@
 {{define "content"}}
+<header class="page">
 <hgroup>
 <h1>Flows</h1>
 <p>The ways of logging in a user may choose: their steps, in order.</p>
 </hgroup>
-{{template "notice" .}}
 {{- if .CanWrite}}
-<p><a href="{{.Base}}/flows/_new" role="button">New flow</a></p>
+<div class="actions"><a href="{{.Base}}/flows/_new" role="button">New flow</a></div>
 {{- end}}
+</header>
+{{template "notice" .}}
 {{- with .Data}}
 {{- if .Flows}}
 <div class="overflow-auto">
 <table>
-<thead><tr><th scope="col">Id</th><th scope="col">Title</th><th scope="col">State</th><th scope="col">Steps</th><th scope="col">ACR</th></tr></thead>
+<thead><tr><th scope="col">Id</th><th scope="col">Title</th><th scope="col">State</th><th scope="col">Steps</th><th scope="col">ACR</th><th scope="col"><span hidden>Actions</span></th></tr></thead>
 <tbody>
 {{- range .Flows}}
-<tr><td><a href="{{$.Base}}/flows/{{path .ID}}">{{.ID}}</a></td><td>{{.Title}}</td><td>{{if .Enabled}}enabled{{else}}<strong>disabled</strong>{{end}}</td><td>{{range $i, $s := .Steps}}{{if $i}} → {{end}}{{$s}}{{end}}</td><td>{{.ACR}}</td></tr>
+<tr><td><a href="{{$.Base}}/flows/{{path .ID}}">{{.ID}}</a></td><td>{{.Title}}</td><td>{{if .Enabled}}<span class="badge on">enabled</span>{{else}}<span class="badge off">disabled</span>{{end}}</td><td>{{range $i, $s := .Steps}}{{if $i}} → {{end}}{{$s}}{{end}}</td><td>{{.ACR}}</td><td class="actions"><a href="{{$.Base}}/flows/{{path .ID}}">{{if $.CanWrite}}Edit{{else}}Show{{end}}</a></td></tr>
 {{- end}}
 </tbody>
 </table>
 </div>
 {{- else}}
-<p>No flow yet.</p>
+<article><p>No flow yet.</p></article>
 {{- end}}
 {{- end}}
 {{end}}

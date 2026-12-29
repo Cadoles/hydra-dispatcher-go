@@ -360,7 +360,7 @@ func TestSurface(t *testing.T) {
 	w := b.do(http.MethodGet, "/admin/login", nil)
 	h := w.Header()
 	if w.Code != http.StatusOK || h.Get("Content-Security-Policy") != wantCSP || h.Get("Cache-Control") != "no-store" ||
-		h.Get("Referrer-Policy") != "same-origin" || !strings.Contains(w.Body.String(), `<link rel="stylesheet" href="/admin/static/pico.css?v=`) {
+		h.Get("Referrer-Policy") != "same-origin" || !strings.Contains(w.Body.String(), `<link rel="stylesheet" href="/admin/static/admin.css?v=`) {
 		t.Errorf("login page: %d %v", w.Code, h)
 	}
 	css := b.do(http.MethodGet, "/admin/static/pico.css", nil)
@@ -402,7 +402,7 @@ func TestLogin(t *testing.T) {
 		t.Error("the cookie of the login kept")
 	}
 	w = b.do(http.MethodGet, "/admin", nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `<a href="/admin/account">alice</a> <small>(admin)</small>`) || !strings.Contains(w.Body.String(), "1 of 2") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `<a class="user" href="/admin/account">alice<small>admin</small></a>`) || !strings.Contains(w.Body.String(), "1 of 2") {
 		t.Errorf("dashboard: %d\n%s", w.Code, w.Body)
 	}
 	if got := r.audited(); len(got) != 1 || got[0] != "login alice password granted" {

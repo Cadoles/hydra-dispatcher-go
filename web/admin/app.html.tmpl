@@ -1,11 +1,19 @@
 {{define "content"}}
 {{- with .Data}}
+<header class="page">
 <hgroup>
 <h1>{{if .New}}New app{{else}}App {{.Form.ID}}{{end}}</h1>
 {{- if not .New}}
 <p>{{with .Flows}}A step of {{template "flows" .}}.{{else}}A step of no flow.{{end}}</p>
 {{- end}}
 </hgroup>
+<div class="actions">
+{{- if and $.CanWrite (not .New)}}
+<a href="{{$.Base}}/apps/{{path .Form.ID}}/delete" role="button" class="danger">Delete this app</a>
+{{- end}}
+<a href="{{$.Base}}/apps" role="button" class="secondary">Back to the apps</a>
+</div>
+</header>
 {{template "notice" $}}
 {{template "general" .Errors}}
 <form method="post" action="{{if .New}}{{$.Base}}/apps{{else}}{{$.Base}}/apps/{{path .Form.ID}}{{end}}">
@@ -24,6 +32,7 @@
 {{template "errors" .Errors.For "method"}}
 <small>The authentication method the app stands for, as the flows and the claims name it: pwd, otp, oidc…</small>
 </label>
+<h2>Addresses</h2>
 <label>Login URL
 <input type="url" name="login_url" value="{{.Form.LoginURL}}" required{{if .Errors.For "login_url"}} aria-invalid="true"{{end}}>
 {{template "errors" .Errors.For "login_url"}}
@@ -37,6 +46,7 @@
 {{template "errors" .Errors.For "logout_url"}}
 <small>Empty, the app is left out of the logout.</small>
 </label>
+<h2>Emulated API</h2>
 <label>Known by the emulated API by
 <select name="auth_mode"{{if .Errors.For "auth_mode"}} aria-invalid="true"{{end}}>
 <option value="network"{{if eq .Form.AuthMode "network"}} selected{{end}}>its network (allowed sources)</option>
@@ -54,8 +64,9 @@
 {{template "errors" .Errors.For "client_cert_fingerprint"}}
 <small>By its certificate: the SHA-256 of the app's certificate, in hex, colons allowed. Left out by its network.</small>
 </label>
+<h2>Claims</h2>
 <label>
-<input type="checkbox" name="receive_all_claims" value="1"{{if .Form.AllClaims}} checked{{end}}>
+<input type="checkbox" role="switch" name="receive_all_claims" value="1"{{if .Form.AllClaims}} checked{{end}}>
 Receives every claim of the previous steps
 </label>
 <label>Otherwise, these claims only
@@ -87,12 +98,8 @@ Make a new key, shown once, to copy into the app
 </fieldset>
 </fieldset>
 {{- if $.CanWrite}}
-<button type="submit">{{if .New}}Create{{else}}Save{{end}}</button>
+<div class="form-actions"><button type="submit">{{if .New}}Create{{else}}Save{{end}}</button></div>
 {{- end}}
 </form>
-{{- if and $.CanWrite (not .New)}}
-<p><a href="{{$.Base}}/apps/{{path .Form.ID}}/delete">Delete this app</a></p>
-{{- end}}
-<p><a href="{{$.Base}}/apps">Back to the apps</a></p>
 {{- end}}
 {{end}}
