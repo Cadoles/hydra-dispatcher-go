@@ -130,7 +130,7 @@ The reference app (`examples/skipcheck-app`) implements it; the protocol is desc
 
 ## Administration
 
-- **The screens**, under `/admin`: apps, flows and their steps, settings, Hydra clients, the scope catalogue, API clients, accounts, the log level. Two roles: `admin` (everything) and `viewer` (read only). Sign-in by password, or through an OpenID Connect provider.
+- **The screens**, under `/admin`: apps, flows and their steps, settings, Hydra clients, the scope catalogue, API clients, accounts, the log level. Two roles: `admin` (everything) and `viewer` (reads the apps and the flows, and changes its own password). Sign-in by password, or through an OpenID Connect provider.
 - **The API**, under `/admin/v1`, the same as the Symfony dispatcher's, described by its OpenAPI spec (`api/openapi.yaml`) and browsable under `/admin/v1/docs`: clients authenticated by their secret obtain a token (`/admin/v1/token`), limited to their scopes (`admin:apps`, `admin:flows`…).
 - **The command line** of the binary: `migrate`, `bootstrap`, `admin` (accounts), `client` (API clients), `config dump|diff`, `secrets status|rekey`.
 

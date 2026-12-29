@@ -22,10 +22,13 @@
 <ul>
 <li><a href="{{.Base}}/flows"{{if eq .Nav "flows"}} aria-current="page"{{end}}>Flows</a></li>
 <li><a href="{{.Base}}/apps"{{if eq .Nav "apps"}} aria-current="page"{{end}}>Apps</a></li>
+{{- if .Admin}}
 <li><a href="{{.Base}}/scopes"{{if eq .Nav "scopes"}} aria-current="page"{{end}}>Scopes</a></li>
 <li><a href="{{.Base}}/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>Settings</a></li>
+{{- end}}
 </ul>
 </details></li>
+{{- if .Admin}}
 {{- if .HydraClients}}
 <li><a href="{{.Base}}/hydra-clients"{{if eq .Nav "hydra"}} aria-current="page"{{end}}>Hydra clients</a></li>
 {{- end}}
@@ -41,6 +44,7 @@
 {{- end}}
 </ul>
 </details></li>
+{{- end}}
 <li><a href="{{.Base}}/account"{{if eq .Nav "account"}} aria-current="page"{{end}}>{{.Account.Username}}</a> <small>({{.Account.Role}})</small></li>
 <li><form method="post" action="{{.Base}}/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Log out</button></form></li>
 </ul>

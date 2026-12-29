@@ -18,7 +18,7 @@
 <label>Role
 <select name="role"{{if .Errors.For "role"}} aria-invalid="true"{{end}}>
 <option value="admin"{{if eq .Account.Role "admin"}} selected{{end}}>admin: writes</option>
-<option value="viewer"{{if eq .Account.Role "viewer"}} selected{{end}}>viewer: reads</option>
+<option value="viewer"{{if eq .Account.Role "viewer"}} selected{{end}}>viewer: reads the apps and the flows</option>
 </select>
 {{template "errors" .Errors.For "role"}}
 <small>A role changed ends the sessions of the account{{if .Account.You}}, yours among them{{end}}.</small>
@@ -29,6 +29,8 @@
 <p><a href="{{$.Base}}/accounts/{{path .Account.Username}}/delete">Delete this account</a></p>
 {{- end}}
 {{- end}}
+{{- if $.Admin}}
 <p><a href="{{$.Base}}/accounts">Back to the accounts</a></p>
+{{- end}}
 {{- end}}
 {{end}}

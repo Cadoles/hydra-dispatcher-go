@@ -43,14 +43,13 @@ func TestLogLevelScreen(t *testing.T) {
 			t.Fatalf("page lacks %s:\n%s", want, page)
 		}
 	}
-	// The viewer reads it, without a button.
+	// The viewer sees it not, nor closes it.
 	v := r.browser()
 	v.login("victor", password, "")
-	page = v.do(http.MethodGet, "/admin/log-level", nil).Body.String()
-	if !strings.Contains(page, "opened by admin:alice") || strings.Contains(page, `value="close"`) || !strings.Contains(page, "<fieldset disabled>") {
-		t.Errorf("viewer:\n%s", page)
+	if w := v.do(http.MethodGet, "/admin/log-level", nil); w.Code != http.StatusForbidden {
+		t.Errorf("viewer reads: %d", w.Code)
 	}
-	if w := v.do(http.MethodPost, "/admin/log-level", url.Values{"csrf": {token(t, v.do(http.MethodGet, "/admin/log-level", nil))}, "action": {"close"}}); w.Code != http.StatusForbidden || r.config.debug == nil {
+	if w := v.do(http.MethodPost, "/admin/log-level", url.Values{"csrf": {token(t, v.do(http.MethodGet, "/admin/flows", nil))}, "action": {"close"}}); w.Code != http.StatusForbidden || r.config.debug == nil {
 		t.Errorf("viewer closes: %d", w.Code)
 	}
 	// Past its end, none.

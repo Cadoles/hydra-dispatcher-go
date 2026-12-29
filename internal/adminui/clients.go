@@ -89,8 +89,8 @@ func readScopes(r *http.Request) []string {
 }
 
 func (ui *UI) registerClients() {
-	ui.mux.Handle("GET /admin/clients", ui.authed(anyRole, ui.clients))
-	ui.mux.Handle("GET /admin/clients/{id}", ui.authed(anyRole, ui.clientView))
+	ui.mux.Handle("GET /admin/clients", ui.authed(adminRole, ui.clients))
+	ui.mux.Handle("GET /admin/clients/{id}", ui.authed(adminRole, ui.clientView))
 	if ui.o.Writer == nil {
 		return
 	}

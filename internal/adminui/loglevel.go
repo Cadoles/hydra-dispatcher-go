@@ -68,7 +68,7 @@ type logLevelPage struct {
 var windowFormFields = []string{"duration", "flow", "app", "trace_id"}
 
 func (ui *UI) registerLogLevel() {
-	ui.mux.Handle("GET /admin/log-level", ui.authed(anyRole, ui.logLevel))
+	ui.mux.Handle("GET /admin/log-level", ui.authed(adminRole, ui.logLevel))
 	if ui.o.Writer != nil {
 		ui.mux.Handle("POST /admin/log-level", ui.authed(adminRole, ui.setLogLevel))
 	}

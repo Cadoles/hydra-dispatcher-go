@@ -28,3 +28,23 @@ func TestNavigation(t *testing.T) {
 		t.Errorf("no documentation:\n%s", page)
 	}
 }
+
+// A viewer is offered the apps and the flows alone, and its own account: the
+// other screens are the role admin's.
+func TestNavigationViewer(t *testing.T) {
+	r := newRig(t, "http://dispatcher.test")
+	r.ui.o.APIDocs = true
+	b := r.browser()
+	b.login("victor", password, "")
+	page := b.do(http.MethodGet, "/admin/flows", nil).Body.String()
+	for _, want := range []string{`href="/admin/flows"`, `href="/admin/apps"`, `href="/admin/account"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("no %s:\n%s", want, page)
+		}
+	}
+	for _, path := range []string{"/admin/scopes", "/admin/settings", "/admin/hydra-clients", "/admin/accounts", "/admin/clients", "/admin/sso", "/admin/log-level", "/admin/v1/docs"} {
+		if strings.Contains(page, `href="`+path+`"`) {
+			t.Errorf("a link to %s", path)
+		}
+	}
+}
