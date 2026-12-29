@@ -75,6 +75,27 @@ func TestFlows(t *testing.T) {
 	}
 }
 
+// A relative icon, looked up in the theme, is no URL to the browser: an
+// <input type="url"> would refuse the form before it is sent.
+func TestFlowRelativeIcon(t *testing.T) {
+	r := newRig(t, "http://dispatcher.test")
+	b := r.browser()
+	b.login("alice", password, "")
+	form := flowValues(b)
+	form["icon_url"] = []string{"theme/images/fr.png", ""}
+	if w := b.do(http.MethodPost, "/admin/flows", form); w.Code != http.StatusSeeOther {
+		t.Fatalf("create: %d\n%s", w.Code, w.Body)
+	}
+	if f, _ := r.config.flow("two"); !maps.Equal(f.IconURL, map[string]string{"fr": "theme/images/fr.png"}) {
+		t.Errorf("icon: %v", f.IconURL)
+	}
+	page := b.do(http.MethodGet, "/admin/flows/two", nil).Body.String()
+	input := regexp.MustCompile(`<input[^>]*name="icon_url"[^>]*>`).FindString(page)
+	if !strings.Contains(input, `value="theme/images/fr.png"`) || strings.Contains(input, `type="url"`) {
+		t.Errorf("the input of the icon: %s", input)
+	}
+}
+
 // The texts of a locale supported_locales does not name are shown, and kept
 // by a save.
 func TestFlowOtherLocale(t *testing.T) {
