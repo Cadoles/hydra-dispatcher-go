@@ -10,8 +10,8 @@ import (
 	"github.com/Cadoles/hydra-dispatcher-go/internal/store"
 )
 
-// The accounts of the admin UI by their screen: every role reads them, the
-// role admin writes them. A creation, which gives a role, a change of role
+// The accounts of the admin UI by their screen: the role admin alone reads
+// and writes them. A creation, which gives a role, a change of role
 // and a deletion are sensitive: they ask for the password again past
 // admin.session.reauth_window. No account deletes itself, and the last of
 // the role admin keeps it (store.ErrLastAdmin). Its own password, every
@@ -36,8 +36,8 @@ type accountPage struct {
 }
 
 func (ui *UI) registerAccounts() {
-	ui.mux.Handle("GET /admin/accounts", ui.authed(anyRole, ui.accounts))
-	ui.mux.Handle("GET /admin/accounts/{name}", ui.authed(anyRole, ui.accountView))
+	ui.mux.Handle("GET /admin/accounts", ui.authed(adminRole, ui.accounts))
+	ui.mux.Handle("GET /admin/accounts/{name}", ui.authed(adminRole, ui.accountView))
 	ui.mux.Handle("GET /admin/account", ui.authed(anyRole, ui.ownAccount))
 	ui.mux.Handle("GET /admin/account/password", ui.authed(anyRole, ui.fresh(ui.passwordForm)))
 	ui.mux.Handle("POST /admin/account/password", ui.authed(anyRole, ui.fresh(ui.changePassword)))

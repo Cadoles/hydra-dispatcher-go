@@ -180,9 +180,10 @@ func TestClientSensitive(t *testing.T) {
 	}
 	viewer := r.browser()
 	viewer.login("victor", password, "")
-	if w := viewer.do(http.MethodGet, "/admin/clients/ci", nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "<fieldset disabled>") ||
-		strings.Contains(w.Body.String(), "/rotate") {
-		t.Errorf("a viewer: %d\n%s", w.Code, w.Body)
+	for _, path := range []string{"/admin/clients", "/admin/clients/ci"} {
+		if w := viewer.do(http.MethodGet, path, nil); w.Code != http.StatusForbidden {
+			t.Errorf("a viewer reads %s: %d", path, w.Code)
+		}
 	}
 	if w := viewer.do(http.MethodPost, "/admin/clients/ci/rotate", url.Values{"csrf": {viewer.csrf()}}); w.Code != http.StatusForbidden {
 		t.Errorf("a viewer turns: %d", w.Code)

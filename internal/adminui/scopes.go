@@ -19,8 +19,8 @@ import (
 // The screen of the catalogue of the scopes (P24): the standard scopes of the
 // code (Q125, Q130), whose labels alone change, and those of the business; an
 // overview of the consent screen for the scopes chosen; the scopes clients of
-// Hydra ask that the catalogue lacks. Every role reads, the role admin
-// writes.
+// Hydra ask that the catalogue lacks. The role admin alone reads and writes
+// it.
 
 // embedded are the texts of the dispatcher, the labels of the standard scopes
 // and of their claims by default.
@@ -197,8 +197,8 @@ type scopesPage struct {
 }
 
 func (ui *UI) registerScopes() {
-	ui.mux.Handle("GET /admin/scopes", ui.authed(anyRole, ui.scopes))
-	ui.mux.Handle("GET /admin/scopes/{name}", ui.authed(anyRole, ui.scopeView))
+	ui.mux.Handle("GET /admin/scopes", ui.authed(adminRole, ui.scopes))
+	ui.mux.Handle("GET /admin/scopes/{name}", ui.authed(adminRole, ui.scopeView))
 	if ui.o.Writer == nil {
 		return
 	}

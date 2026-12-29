@@ -193,13 +193,7 @@ func TestScopes(t *testing.T) {
 
 	viewer := r.browser()
 	viewer.login("victor", password, "")
-	if w := viewer.do(http.MethodGet, "/admin/scopes", nil); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "New scope") || strings.Contains(w.Body.String(), "Add it") {
-		t.Errorf("a viewer, the list: %d\n%s", w.Code, w.Body)
-	}
-	if w := viewer.do(http.MethodGet, "/admin/scopes/groups", nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "<fieldset disabled>") {
-		t.Errorf("a viewer, a scope: %d", w.Code)
-	}
-	for _, path := range []string{"/admin/new-scope", "/admin/scopes/groups/delete"} {
+	for _, path := range []string{"/admin/scopes", "/admin/scopes/groups", "/admin/new-scope", "/admin/scopes/groups/delete"} {
 		if w := viewer.do(http.MethodGet, path, nil); w.Code != http.StatusForbidden {
 			t.Errorf("a viewer, %s: %d", path, w.Code)
 		}

@@ -120,10 +120,10 @@ func TestSSORefused(t *testing.T) {
 	}
 	viewer := r.browser()
 	viewer.login("victor", password, "")
-	if w := viewer.do(http.MethodGet, "/admin/sso", nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "<fieldset disabled>") {
+	if w := viewer.do(http.MethodGet, "/admin/sso", nil); w.Code != http.StatusForbidden {
 		t.Errorf("a viewer reads: %d", w.Code)
 	}
-	if w := viewer.do(http.MethodPost, "/admin/sso", ssoValues(viewer)); w.Code != http.StatusForbidden {
+	if w := viewer.do(http.MethodPost, "/admin/sso", url.Values{"csrf": {token(t, viewer.do(http.MethodGet, "/admin/flows", nil))}}); w.Code != http.StatusForbidden {
 		t.Errorf("a viewer writes: %d", w.Code)
 	}
 }

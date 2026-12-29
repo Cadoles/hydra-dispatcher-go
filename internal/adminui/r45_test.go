@@ -35,7 +35,7 @@ func TestHydraFailureLoggedEverywhere(t *testing.T) {
 		var log bytes.Buffer
 		r.ui.o.HydraClients, r.ui.o.Logger = c, slog.New(slog.NewTextHandler(&log, nil))
 		b := r.browser()
-		b.login("victor", password, "")
+		b.login("alice", password, "")
 		for _, path := range []string{"/admin/scopes", "/admin/hydra-clients", "/admin/hydra-clients/web"} {
 			log.Reset()
 			b.do(http.MethodGet, path, nil)

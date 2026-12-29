@@ -23,7 +23,8 @@ import (
 // (Q122). The rules of the ANSSI are named at a creation and at every
 // modification, which they refuse while one is broken; a rotation and a
 // deletion are always allowed (Q123). With admin.hydra_clients.read_only, the
-// list and a client are read alone, by every role.
+// list and a client are read alone. The role viewer sees none of these
+// screens.
 
 // HydraClients are the clients of Hydra's admin API (hydra.Client).
 type HydraClients interface {
@@ -219,8 +220,8 @@ type hydraPage struct {
 }
 
 func (ui *UI) registerHydraClients() {
-	ui.mux.Handle("GET /admin/hydra-clients", ui.authed(anyRole, ui.hydraClients))
-	ui.mux.Handle("GET /admin/hydra-clients/{id}", ui.authed(anyRole, ui.hydraClientView))
+	ui.mux.Handle("GET /admin/hydra-clients", ui.authed(adminRole, ui.hydraClients))
+	ui.mux.Handle("GET /admin/hydra-clients/{id}", ui.authed(adminRole, ui.hydraClientView))
 	if ui.o.HydraClientsReadOnly {
 		// The writes not served: /admin/ answers them 404.
 		return

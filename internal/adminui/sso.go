@@ -11,8 +11,8 @@ import (
 )
 
 // The screen SSO: the block admin_oidc, which stays out of the screen of the
-// settings and of the admin API. Every role reads it, its secret never shown:
-// whether one is set alone. The role admin writes it, behind the
+// settings and of the admin API. The role admin alone reads it, its secret
+// never shown: whether one is set alone. It writes it, behind the
 // re-authentication; a secret left empty is unchanged, one is forgotten by its
 // box. The address of the callback, to declare at the provider, is shown.
 
@@ -105,7 +105,7 @@ func (f ssoForm) changes(o store.AdminOIDC) map[string]json.RawMessage {
 }
 
 func (ui *UI) registerSSO() {
-	ui.mux.Handle("GET /admin/sso", ui.authed(anyRole, ui.sso))
+	ui.mux.Handle("GET /admin/sso", ui.authed(adminRole, ui.sso))
 	if ui.o.Writer != nil {
 		ui.mux.Handle("POST /admin/sso", ui.authed(adminRole, ui.fresh(ui.updateSSO)))
 	}

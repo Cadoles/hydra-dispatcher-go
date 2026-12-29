@@ -1,7 +1,7 @@
 {{define "content"}}
 <hgroup>
 <h1>Accounts</h1>
-<p>Those who log in to the admin: the role admin writes, the role viewer reads.</p>
+<p>Those who log in to the admin: the role admin sees and writes everything, the role viewer reads the apps and the flows.</p>
 </hgroup>
 {{template "notice" .}}
 {{- if .CanWrite}}

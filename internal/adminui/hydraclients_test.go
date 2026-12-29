@@ -228,11 +228,11 @@ func TestHydraClientsList(t *testing.T) {
 	r := newRig(t, "http://dispatcher.test")
 	h := withHydra(r)
 	b := r.browser()
-	b.login("victor", password, "")
+	b.login("alice", password, "")
 	page := b.do(http.MethodGet, "/admin/hydra-clients", nil).Body.String()
 	if !strings.Contains(page, `<a href="/admin/hydra-clients/web">web</a>`) || !strings.Contains(page, "2 clients.") ||
 		!strings.Contains(page, "<strong>3 deviations</strong>") || !strings.Contains(page, "at least since 2024-01-01 <strong>to turn</strong>") ||
-		!strings.Contains(page, ">kept</td>") || strings.Contains(page, "_new") || !strings.Contains(page, `aria-current="page">Hydra clients`) {
+		!strings.Contains(page, ">kept</td>") || !strings.Contains(page, `aria-current="page">Hydra clients`) {
 		t.Fatalf("list:\n%s", page)
 	}
 	if w := b.do(http.MethodGet, "/admin/hydra-clients?q=web", nil); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/admin/hydra-clients/web" {
@@ -417,8 +417,14 @@ func TestHydraClientSensitive(t *testing.T) {
 		"grant_types": []any{"client_credentials"}})
 	viewer := r.browser()
 	viewer.login("victor", password, "")
-	if page := viewer.do(http.MethodGet, "/admin/hydra-clients/web", nil).Body.String(); !strings.Contains(page, "<fieldset disabled>") || strings.Contains(page, "/rotate") {
-		t.Errorf("a viewer reads:\n%s", page)
+	// The clients of Hydra are the role admin's alone: a viewer sees none.
+	for _, path := range []string{"/admin/hydra-clients", "/admin/hydra-clients/web"} {
+		if w := viewer.do(http.MethodGet, path, nil); w.Code != http.StatusForbidden {
+			t.Errorf("a viewer reads %s: %d", path, w.Code)
+		}
+	}
+	if page := viewer.do(http.MethodGet, "/admin/flows", nil).Body.String(); strings.Contains(page, "/hydra-clients") {
+		t.Errorf("a viewer, the navigation:\n%s", page)
 	}
 	for _, path := range []string{"/admin/hydra-clients", "/admin/hydra-clients/web", "/admin/hydra-clients/web/rotate", "/admin/hydra-clients/web/delete"} {
 		if w := viewer.do(http.MethodPost, path, hydraValues(viewer, "web")); w.Code != http.StatusForbidden {

@@ -299,8 +299,12 @@ type view struct {
 	// says of the write that led to it, Data what a screen shows.
 	Nav, Notice string
 	Data        any
+	// Admin tells whether the account is of the role admin, which sees every
+	// screen: the navigation.
+	Admin bool
 	// CanWrite tells whether the account writes: the role admin, and a
-	// writer. A viewer sees the same screens, without their buttons.
+	// writer. A viewer sees the apps and the flows alone (anyRole), without
+	// their buttons, and its own account.
 	CanWrite bool
 }
 
@@ -308,6 +312,7 @@ func (ui *UI) render(w http.ResponseWriter, status int, name string, v view) {
 	v.Base, v.Asset, v.Version = ui.base, ui.base+"/static/pico.css?v="+ui.sheet.etag, ui.o.Version
 	v.Steps, v.Styles = ui.base+"/static/steps.js?v="+ui.steps.etag, ui.base+"/static/admin.css?v="+ui.styles.etag
 	v.HydraClients, v.APIDocs, v.HydraReadOnly = ui.o.HydraClients != nil, ui.o.APIDocs, ui.o.HydraClientsReadOnly
+	v.Admin = v.Account != nil && v.Account.Role == domain.RoleAdmin
 	var b bytes.Buffer
 	if err := ui.pages[name].ExecuteTemplate(&b, "layout", v); err != nil {
 		http.Error(w, "the page could not be rendered", http.StatusInternalServerError)

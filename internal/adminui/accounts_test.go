@@ -141,8 +141,14 @@ func TestAccountSensitive(t *testing.T) {
 	}
 	viewer := r.browser()
 	viewer.login("victor", password, "")
-	if w := viewer.do(http.MethodGet, "/admin/accounts/alice", nil); w.Code != http.StatusOK || strings.Contains(w.Body.String(), `name="role"`) {
-		t.Errorf("a viewer reads: %d\n%s", w.Code, w.Body)
+	// The accounts are the role admin's alone, its own account excepted.
+	for _, path := range []string{"/admin/accounts", "/admin/accounts/alice"} {
+		if w := viewer.do(http.MethodGet, path, nil); w.Code != http.StatusForbidden {
+			t.Errorf("a viewer reads %s: %d", path, w.Code)
+		}
+	}
+	if w := viewer.do(http.MethodGet, "/admin/account", nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "victor") {
+		t.Errorf("a viewer, its own account: %d", w.Code)
 	}
 	if w := viewer.do(http.MethodGet, "/admin/new-account", nil); w.Code != http.StatusForbidden {
 		t.Errorf("a viewer, the form: %d", w.Code)

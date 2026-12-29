@@ -112,7 +112,7 @@ func sameJSON(a, b json.RawMessage) bool {
 }
 
 func (ui *UI) registerSettings() {
-	ui.mux.Handle("GET /admin/settings", ui.authed(anyRole, ui.settings))
+	ui.mux.Handle("GET /admin/settings", ui.authed(adminRole, ui.settings))
 	if ui.o.Writer != nil {
 		ui.mux.Handle("POST /admin/settings", ui.authed(adminRole, ui.updateSettings))
 	}
