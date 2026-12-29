@@ -347,7 +347,7 @@ func (b *browser) login(user, secret, next string) *httptest.ResponseRecorder {
 func TestDisabled(t *testing.T) {
 	r := newRig(t, "http://dispatcher.test")
 	r.ui.o.Enabled = false
-	for _, path := range []string{"/admin", "/admin/login", "/admin/static/pico.css"} {
+	for _, path := range []string{"/admin", "/admin/login", "/admin/static/admin.css"} {
 		if w := r.browser().do(http.MethodGet, path, nil); w.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, w.Code)
 		}
@@ -360,16 +360,16 @@ func TestSurface(t *testing.T) {
 	w := b.do(http.MethodGet, "/admin/login", nil)
 	h := w.Header()
 	if w.Code != http.StatusOK || h.Get("Content-Security-Policy") != wantCSP || h.Get("Cache-Control") != "no-store" ||
-		h.Get("Referrer-Policy") != "same-origin" || !strings.Contains(w.Body.String(), `<link rel="stylesheet" href="/admin/static/pico.css?v=`) {
+		h.Get("Referrer-Policy") != "same-origin" || !strings.Contains(w.Body.String(), `<link rel="stylesheet" href="/admin/static/admin.css?v=`) {
 		t.Errorf("login page: %d %v", w.Code, h)
 	}
-	css := b.do(http.MethodGet, "/admin/static/pico.css", nil)
+	css := b.do(http.MethodGet, "/admin/static/admin.css", nil)
 	if css.Code != http.StatusOK || css.Header().Get("Content-Type") != "text/css; charset=utf-8" || css.Header().Get("ETag") == "" ||
-		!strings.Contains(css.Body.String(), "Pico CSS") {
+		!strings.Contains(css.Body.String(), ".sidebar") {
 		t.Fatalf("sheet: %d %v", css.Code, css.Header())
 	}
 	b.headers["If-None-Match"] = css.Header().Get("ETag")
-	if again := b.do(http.MethodGet, "/admin/static/pico.css", nil); again.Code != http.StatusNotModified {
+	if again := b.do(http.MethodGet, "/admin/static/admin.css", nil); again.Code != http.StatusNotModified {
 		t.Errorf("sheet again: %d", again.Code)
 	}
 	delete(b.headers, "If-None-Match")
@@ -402,7 +402,7 @@ func TestLogin(t *testing.T) {
 		t.Error("the cookie of the login kept")
 	}
 	w = b.do(http.MethodGet, "/admin", nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `<a href="/admin/account">alice</a> <small>(admin)</small>`) || !strings.Contains(w.Body.String(), "1 of 2") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `<a class="user" href="/admin/account">alice<small>admin</small></a>`) || !strings.Contains(w.Body.String(), "1 of 2") {
 		t.Errorf("dashboard: %d\n%s", w.Code, w.Body)
 	}
 	if got := r.audited(); len(got) != 1 || got[0] != "login alice password granted" {

@@ -1,8 +1,10 @@
 {{define "content"}}
+<header class="page">
 <hgroup>
 <h1>Settings</h1>
 <p>What every instance reads of the database. A setting at its default is not in the database.</p>
 </hgroup>
+</header>
 {{template "notice" .}}
 {{- with .Data}}
 {{template "general" .Errors}}
@@ -30,7 +32,7 @@
 {{- end}}
 </fieldset>
 {{- if $.CanWrite}}
-<button type="submit">Save</button>
+<div class="form-actions"><button type="submit">Save</button></div>
 {{- end}}
 </form>
 {{- end}}

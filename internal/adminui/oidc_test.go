@@ -178,7 +178,7 @@ func TestOIDCLogin(t *testing.T) {
 	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/admin/apps" || b.cookies[oidcCookie] != nil {
 		t.Fatalf("callback: %d %s\n%s", w.Code, w.Header().Get("Location"), w.Body)
 	}
-	if page := b.do(http.MethodGet, "/admin/apps", nil); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `>olga</a> <small>(admin)</small>`) {
+	if page := b.do(http.MethodGet, "/admin/apps", nil); page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `>olga<small>admin</small></a>`) {
 		t.Errorf("as olga: %d", page.Code)
 	}
 	if got := r.audited(); !slices.Equal(got, []string{"login olga oidc granted"}) {

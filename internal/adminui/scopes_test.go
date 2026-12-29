@@ -48,9 +48,9 @@ func TestScopes(t *testing.T) {
 	list := b.do(http.MethodGet, "/admin/scopes", nil)
 	body := list.Body.String()
 	for _, want := range []string{
-		`<a href="/admin/scopes/openid">openid</a></td><td>Vous identifier</td><td>sub</td><td>standard</td>`,
+		`<a href="/admin/scopes/openid">openid</a></td><td>Vous identifier</td><td>sub</td><td><span class="badge off">standard</span></td>`,
 		`<a href="/admin/scopes/profile">profile</a></td><td>Qui vous êtes</td>`, "standard, renamed",
-		`<a href="/admin/scopes/groups">groups</a></td><td>Équipes</td><td>groups</td><td>business</td>`,
+		`<a href="/admin/scopes/groups">groups</a></td><td>Équipes</td><td>groups</td><td><span class="badge on">business</span></td>`,
 		"<tr><td>payroll</td><td>Pay</td>", `<a href="/admin/new-scope?name=payroll">Add it</a>`, "<tr><td>offline</td><td>Web</td>",
 		`<a href="/admin/new-scope" role="button">New scope</a>`,
 	} {

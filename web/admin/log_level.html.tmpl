@@ -1,8 +1,10 @@
 {{define "content"}}
+<header class="page">
 <hgroup>
 <h1>Log level</h1>
 <p>The application log is at <strong>{{.Data.Configured}}</strong>, as observability.log_level sets it. A window of debug lets its lines of debug pass too, on every instance, for a while; those of a flow, an app or a request alone when it has a scope. They hold names, never values.</p>
 </hgroup>
+</header>
 {{template "notice" .}}
 {{- with .Data}}
 {{template "general" .Errors}}
@@ -63,7 +65,7 @@
 </label>
 </fieldset>
 {{- if $.CanWrite}}
-<button type="submit" name="action" value="open">Open the window</button>
+<div class="form-actions"><button type="submit" name="action" value="open">Open the window</button></div>
 {{- end}}
 </form>
 {{- end}}

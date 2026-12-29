@@ -1,14 +1,25 @@
 {{define "content"}}
 {{- with .Data}}
+<header class="page">
 <hgroup>
 <h1>{{if .New}}New flow{{else}}Flow {{.Form.ID}}{{end}}</h1>
-<p>{{if .Form.Enabled}}Offered to the users.{{else}}Offered to no user.{{end}}</p>
+<p>{{if .Form.Enabled}}<span class="badge on">enabled</span> Offered to the users.{{else}}<span class="badge off">disabled</span> Offered to no user.{{end}}</p>
 </hgroup>
+<div class="actions">
+{{- if and $.CanWrite (not .New)}}
+<a href="{{$.Base}}/flows/{{path .Form.ID}}/delete" role="button" class="danger">Delete this flow</a>
+{{- end}}
+<a href="{{$.Base}}/flows" role="button" class="secondary">Back to the flows</a>
+</div>
+</header>
 {{template "notice" $}}
 {{template "general" .Errors}}
 <form method="post" action="{{if .New}}{{$.Base}}/flows{{else}}{{$.Base}}/flows/{{path .Form.ID}}{{end}}">
 <input type="hidden" name="csrf" value="{{$.CSRF}}">
 <input type="hidden" name="version" value="{{.Form.Version}}">
+{{- range .Form.Texts}}
+<input type="hidden" name="locale" value="{{.Locale}}">
+{{- end}}
 <fieldset{{if not $.CanWrite}} disabled{{end}}>
 {{- if .New}}
 <label>Id
@@ -18,33 +29,32 @@
 </label>
 {{- end}}
 <label>
-<input type="checkbox" name="enabled" value="1"{{if .Form.Enabled}} checked{{end}}>
+<input type="checkbox" role="switch" name="enabled" value="1"{{if .Form.Enabled}} checked{{end}}>
 Enabled: offered to the users
 </label>
-<label>ACR
-<input name="acr" value="{{.Form.ACR}}" maxlength="255"{{if .Errors.For "acr"}} aria-invalid="true"{{end}}>
-{{template "errors" .Errors.For "acr"}}
-<small>The acr Hydra receives at the end of the flow; empty, none.</small>
-</label>
-<label>ACR under which a step may be skipped
-<textarea name="skip_check_allowed_acr" rows="2"{{if .Errors.For "skip_check_allowed_acr"}} aria-invalid="true"{{end}}>{{.Form.AllowedACR}}</textarea>
-{{template "errors" .Errors.For "skip_check_allowed_acr"}}
-<small>One per line. A client asking acr_values of none of these runs every step; empty, no client is refused the pre-check for its acr_values.</small>
-</label>
 <h2>Texts</h2>
-{{- with .Errors.For "title"}}<p role="alert"><strong>Title: {{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</strong></p>{{end}}
-{{- with .Errors.For "description"}}<p role="alert"><strong>Description: {{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</strong></p>{{end}}
-{{- with .Errors.For "icon_url"}}<p role="alert"><strong>Icon URL: {{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</strong></p>{{end}}
 <p><small>By locale: those of supported_locales, then the others the flow holds. A title and a description in one locale at least; the icon is optional, a relative one is looked up in the theme.</small></p>
+<div class="localized">
+<span>Title</span>
+{{- with .Errors.For "title"}}<p role="alert"><strong>Title: {{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</strong></p>{{end}}
 {{- range .Form.Texts}}
-<fieldset>
-<legend>{{.Locale}}</legend>
-<input type="hidden" name="locale" value="{{.Locale}}">
-<label>Title <input name="title" value="{{.Title}}"></label>
-<label>Description <textarea name="description" rows="2">{{.Description}}</textarea></label>
-<label>Icon URL <input name="icon_url" value="{{.IconURL}}" inputmode="url" spellcheck="false"></label>
-</fieldset>
+<label><span>{{.Locale}}</span><input name="title" value="{{.Title}}" aria-label="Title, {{.Locale}}"></label>
 {{- end}}
+</div>
+<div class="localized">
+<span>Description</span>
+{{- with .Errors.For "description"}}<p role="alert"><strong>Description: {{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</strong></p>{{end}}
+{{- range .Form.Texts}}
+<label><span>{{.Locale}}</span><textarea name="description" rows="2" aria-label="Description, {{.Locale}}">{{.Description}}</textarea></label>
+{{- end}}
+</div>
+<div class="localized">
+<span>Icon URL</span>
+{{- with .Errors.For "icon_url"}}<p role="alert"><strong>Icon URL: {{range $i, $m := .}}{{if $i}} {{end}}{{$m}}.{{end}}</strong></p>{{end}}
+{{- range .Form.Texts}}
+<label><span>{{.Locale}}</span><input name="icon_url" value="{{.IconURL}}" inputmode="url" spellcheck="false" aria-label="Icon URL, {{.Locale}}"></label>
+{{- end}}
+</div>
 <h2>Steps</h2>
 {{template "errors" .Errors.For "steps"}}
 <p><small>In the order of their positions; an app left at — is no step. {{if $.CanWrite}}Drag the rows to order them, or type their positions.{{end}} Pre-check: before the step, the dispatcher asks its app whether it may be skipped on this device; never on the first step, and only with an app that has a pre-check URL.</small></p>
@@ -53,8 +63,9 @@ Enabled: offered to the users
 <thead><tr><th scope="col"></th><th scope="col">App</th><th scope="col">Position</th><th scope="col">Subject check</th><th scope="col">Claim</th><th scope="col">Pre-check</th></tr></thead>
 <tbody>
 {{- range $i, $row := .Rows}}
+{{- if or $.CanWrite $row.App}}
 <tr>
-<td title="Drag to order">⠿</td>
+<td{{if $.CanWrite}} title="Drag to order">⠿{{else}}>{{end}}</td>
 <td><select name="step_app" aria-label="App"{{if $.Data.Errors.For (printf "steps[%d]" $i)}} aria-invalid="true"{{end}}>
 <option value="">—</option>
 {{- range $.Data.Apps}}
@@ -75,18 +86,26 @@ Enabled: offered to the users
 </select></td>
 </tr>
 {{- end}}
+{{- end}}
 </tbody>
 </table>
 </div>
+<h2>Authentication context</h2>
+<label>ACR
+<input name="acr" value="{{.Form.ACR}}" maxlength="255"{{if .Errors.For "acr"}} aria-invalid="true"{{end}}>
+{{template "errors" .Errors.For "acr"}}
+<small>The acr Hydra receives at the end of the flow; empty, none.</small>
+</label>
+<label>ACR under which a step may be skipped
+<textarea name="skip_check_allowed_acr" rows="2"{{if .Errors.For "skip_check_allowed_acr"}} aria-invalid="true"{{end}}>{{.Form.AllowedACR}}</textarea>
+{{template "errors" .Errors.For "skip_check_allowed_acr"}}
+<small>One per line. A client asking acr_values of none of these runs every step; empty, no client is refused the pre-check for its acr_values.</small>
+</label>
 </fieldset>
 {{- if $.CanWrite}}
-<button type="submit">{{if .New}}Create{{else}}Save{{end}}</button>
+<div class="form-actions"><button type="submit">{{if .New}}Create{{else}}Save{{end}}</button></div>
 {{- end}}
 </form>
-{{- if and $.CanWrite (not .New)}}
-<p><a href="{{$.Base}}/flows/{{path .Form.ID}}/delete">Delete this flow</a></p>
-{{- end}}
-<p><a href="{{$.Base}}/flows">Back to the flows</a></p>
 {{- if $.CanWrite}}
 <script src="{{$.Steps}}"></script>
 {{- end}}

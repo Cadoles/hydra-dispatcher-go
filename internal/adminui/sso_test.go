@@ -100,7 +100,7 @@ func TestSSORefused(t *testing.T) {
 	form = ssoValues(b)
 	form.Set("admin_oidc.issuer", "http://idp.test")
 	if w := b.do(http.MethodPost, "/admin/sso", form); w.Code != http.StatusUnprocessableEntity ||
-		!strings.Contains(w.Body.String(), "<small>is in http://, which needs tls.allow_http.</small>") {
+		!strings.Contains(w.Body.String(), `<small class="error">is in http://, which needs tls.allow_http.</small>`) {
 		t.Errorf("http: %d\n%s", w.Code, w.Body)
 	}
 	r.config.fail = nil

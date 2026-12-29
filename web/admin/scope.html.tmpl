@@ -1,9 +1,17 @@
 {{define "content"}}
 {{- with .Data}}
+<header class="page">
 <hgroup>
 <h1>{{if .New}}New scope{{else}}Scope {{.Form.Name}}{{end}}</h1>
 <p>{{if .Form.Standard}}A standard scope of OpenID Connect: its claims are those of OpenID Connect Core, its labels and theirs alone change. A label left empty is the code's, shown greyed.{{else}}A scope of the business: the claims it covers, and the labels the consent screen shows. A label left empty is the one for every locale, else the fallback locale's.{{end}}</p>
 </hgroup>
+<div class="actions">
+{{- if and $.CanWrite (not .New) (not .Form.Standard)}}
+<a href="{{$.Base}}/scopes/{{path .Form.Name}}/delete" role="button" class="danger">Delete this scope</a>
+{{- end}}
+<a href="{{$.Base}}/scopes" role="button" class="secondary">Back to the scopes</a>
+</div>
+</header>
 {{template "notice" $}}
 {{template "general" .Errors}}
 <form method="post" action="{{if .New}}{{$.Base}}/scopes{{else}}{{$.Base}}/scopes/{{path .Form.Name}}{{end}}">
@@ -50,12 +58,8 @@
 </fieldset>
 </fieldset>
 {{- if $.CanWrite}}
-<button type="submit">{{if .New}}Create the scope{{else}}Save{{end}}</button>
+<div class="form-actions"><button type="submit">{{if .New}}Create the scope{{else}}Save{{end}}</button></div>
 {{- end}}
 </form>
-{{- if and $.CanWrite (not .New) (not .Form.Standard)}}
-<p><a href="{{$.Base}}/scopes/{{path .Form.Name}}/delete">Delete this scope</a></p>
-{{- end}}
-<p><a href="{{$.Base}}/scopes">Back to the scopes</a></p>
 {{- end}}
 {{end}}

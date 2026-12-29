@@ -1,69 +1,717 @@
-/* What Pico, without classes, does not give the admin: the widths of the
-   columns of the steps of a flow, every control of a table taking the whole
-   width of its cell otherwise. */
-#steps td:first-child {
-  cursor: grab;
-  width: 2rem;
+/* The sheet of the admin UI, in the manner of EasyAdmin, the admin of the
+   Symfony dispatcher: a menu on the left by sections, a dense page, the
+   actions of a page at the right of its title, the forms in a panel. It
+   styles the elements the pages write, and a few classes: page, actions,
+   form-actions, badge, localized, danger, secondary. */
+
+:root {
+  --text: #1f2937;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --bg: #ffffff;
+  --bg-soft: #f9fafb;
+  --sidebar: #f8f9fb;
+  --sidebar-active: #e8edf5;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #eff6ff;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --success: #15803d;
+  --success-soft: #f0fdf4;
+  --warning-soft: #fffbeb;
+  --radius: 6px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 5%);
+  color-scheme: light;
 }
-#steps select[name="step_app"] {
-  min-width: 14rem;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
-#steps input[name="step_position"] {
-  width: 6rem;
+
+html {
+  font-size: 14px;
 }
-/* A wide table, the labels of a scope by locale, scrolls within the page;
-   a fieldset holding it would otherwise widen to it (min-width: min-content). */
-fieldset {
-  min-width: 0;
-}
-.overflow-auto {
-  overflow-x: auto;
-}
-.overflow-auto input {
-  min-width: 9rem;
-}
-/* The navigation (P25): two menus of <details>, without a script, and the
-   lines that wrap on a narrow screen rather than widen the page. */
-nav,
-nav ul {
-  flex-wrap: wrap;
-}
-nav details {
-  position: relative;
+
+body {
   margin: 0;
+  color: var(--text);
+  background: var(--bg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
 }
-nav details > summary {
-  cursor: pointer;
-  /* Pico's 1rem would lift it above the links beside it. */
-  line-height: inherit;
+
+a {
+  color: var(--primary);
+  text-decoration: none;
 }
-/* Above Pico's [type=submit], of a higher weight than an element. */
-nav button[type="submit"] {
-  padding: 0.25rem 0.75rem;
+a:hover {
+  text-decoration: underline;
 }
-nav form {
-  margin: 0;
+
+h1,
+h2,
+h3 {
+  margin: 0 0 0.75rem;
+  line-height: 1.25;
+  font-weight: 600;
 }
-/* A long address, a callback or a secret, breaks rather than widen the page. */
+h1 {
+  font-size: 1.5rem;
+}
+h2 {
+  margin-top: 1.75rem;
+  font-size: 1.15rem;
+}
+h3 {
+  font-size: 1rem;
+}
+p {
+  margin: 0 0 1rem;
+}
+small {
+  font-size: 0.857rem;
+}
 code {
+  padding: 0.1rem 0.3rem;
+  font-size: 0.9em;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  /* A long address, a callback or a secret, breaks rather than widen the page. */
   overflow-wrap: anywhere;
 }
-nav details:has([aria-current]) > summary {
-  font-weight: bold;
+mark {
+  padding: 0.1rem 0.3rem;
+  background: var(--warning-soft);
 }
-nav details > ul {
-  position: absolute;
-  z-index: 10;
+hr {
+  margin: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+ins {
+  text-decoration: none;
+}
+
+/* The frame: the menu on the left, the bar above the page. */
+.app {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 1rem 0.75rem;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0.5rem 1.25rem;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.brand:hover {
+  text-decoration: none;
+}
+.sidebar .section {
+  margin: 1.25rem 0.5rem 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sidebar ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sidebar li a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.5rem;
+  color: var(--text);
+  border-radius: var(--radius);
+}
+.sidebar li a:hover {
+  background: var(--sidebar-active);
+  text-decoration: none;
+}
+.sidebar li a[aria-current] {
+  background: var(--sidebar-active);
+  font-weight: 600;
+}
+.sidebar svg,
+.brand svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--muted);
+}
+.sidebar li a[aria-current] svg {
+  color: var(--primary);
+}
+.content {
+  display: flex;
   flex-direction: column;
-  align-items: stretch;
-  min-width: 11rem;
-  margin: 0.25rem 0 0;
-  padding: 0.25rem 0;
-  background: var(--pico-background-color);
-  border: var(--pico-border-width) solid var(--pico-muted-border-color);
-  border-radius: var(--pico-border-radius);
-  box-shadow: var(--pico-card-box-shadow);
+  min-width: 0;
 }
-nav details > ul li {
-  padding: 0.25rem 1rem;
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 2rem;
+  border-bottom: 1px solid var(--border);
+}
+.topbar .user {
+  color: var(--text);
+}
+.topbar .user small {
+  margin-left: 0.25rem;
+  padding: 0.05rem 0.4rem;
+  color: var(--muted);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.topbar form {
+  margin: 0;
+}
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 80rem;
+  padding: 1.5rem 2rem 2rem;
+}
+footer {
+  padding: 0.75rem 2rem;
+  color: var(--muted);
+  font-size: 0.857rem;
+  border-top: 1px solid var(--border);
+}
+
+/* The login and the other pages without an account: a panel in the middle. */
+.guest {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  background: var(--bg-soft);
+}
+.guest main {
+  max-width: 26rem;
+  padding: 2rem 1rem;
+}
+.guest .brand {
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+.guest footer {
+  border: 0;
+  text-align: center;
+}
+
+/* The head of a page: its title and what it says, its actions at the right. */
+.page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+hgroup {
+  margin: 0 0 1.25rem;
+}
+.page hgroup {
+  flex: 1 1 24rem;
+  margin: 0;
+}
+hgroup h1 {
+  margin-bottom: 0.25rem;
+}
+hgroup p {
+  margin: 0;
+  color: var(--muted);
+}
+div.actions,
+p.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+p.actions {
+  margin-bottom: 1rem;
+}
+.actions p,
+.actions form {
+  margin: 0;
+}
+
+/* Buttons, and the links that look like them. */
+button,
+[role="button"],
+input[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.9rem;
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+button:hover,
+[role="button"]:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  text-decoration: none;
+}
+button.secondary,
+[role="button"].secondary {
+  color: var(--text);
+  background: var(--bg);
+  border-color: var(--border-strong);
+}
+button.secondary:hover,
+[role="button"].secondary:hover {
+  background: var(--bg-soft);
+}
+button.danger,
+[role="button"].danger {
+  color: var(--danger);
+  background: var(--bg);
+  border-color: #fca5a5;
+}
+button.danger:hover,
+[role="button"].danger:hover {
+  color: #fff;
+  background: var(--danger);
+  border-color: var(--danger);
+}
+button.link {
+  padding: 0;
+  color: var(--primary);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+button.link:hover {
+  background: none;
+  text-decoration: underline;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Notices: a write done, an error. */
+[role="status"],
+[role="alert"] {
+  padding: 0.65rem 0.9rem;
+  border: 1px solid;
+  border-radius: var(--radius);
+}
+[role="status"] {
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: #bbf7d0;
+}
+[role="alert"] {
+  color: #991b1b;
+  background: var(--danger-soft);
+  border-color: #fecaca;
+}
+form[role="search"] {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+
+/* Panels: a form's fields, a confirmation, a status. */
+article,
+form > fieldset {
+  margin: 0 0 1rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+article > :last-child {
+  margin-bottom: 0;
+}
+fieldset {
+  /* A wide table, the labels of a scope by locale, scrolls within the page;
+     a fieldset holding it would otherwise widen to it (min-width: min-content). */
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+fieldset fieldset {
+  margin: 0.5rem 0 1.25rem;
+  padding: 0.75rem 1rem 0.25rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+form > fieldset > h2:first-child {
+  margin-top: 0;
+}
+
+/* Fields: the label above, the help under. */
+label {
+  display: block;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+label > small,
+label + small,
+fieldset > small {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+small.error {
+  color: var(--danger);
+}
+input,
+select,
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+textarea {
+  resize: vertical;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary-soft);
+  outline-offset: 0;
+}
+[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+form[role="search"] {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 32rem;
+  margin-bottom: 1rem;
+}
+form[role="search"] input {
+  margin: 0;
+}
+
+/* A box and its words on one line. */
+input[type="checkbox"],
+input[type="radio"] {
+  display: inline-block;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+  font-weight: 400;
+}
+/* A switch: the enabled of a flow, of the login by SSO. */
+input[role="switch"] {
+  appearance: none;
+  position: relative;
+  width: 2.2rem;
+  height: 1.25rem;
+  background: var(--border-strong);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 0.15s;
+}
+input[role="switch"]:checked {
+  background: var(--primary);
+}
+input[role="switch"]:checked::before {
+  transform: translateX(0.95rem);
+}
+
+/* The fields of a text by locale, each behind its locale. */
+.localized {
+  margin-bottom: 1rem;
+}
+.localized > span {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+.localized label {
+  display: flex;
+  align-items: stretch;
+  margin-bottom: 0.4rem;
+  font-weight: 400;
+}
+.localized label > span {
+  display: flex;
+  align-items: center;
+  min-width: 3.25rem;
+  padding: 0 0.65rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-strong);
+  border-right: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.localized label > input,
+.localized label > textarea {
+  margin: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+/* A form's buttons: under its panel, kept in sight on a long form. */
+.form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0 0 1rem;
+  padding: 0.75rem 0;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0%), var(--bg) 30%);
+}
+
+/* A form read by a viewer: its fields as values, not as fields. */
+fieldset:disabled input:not([type="checkbox"], [type="radio"]),
+fieldset:disabled select,
+fieldset:disabled textarea {
+  color: var(--text);
+  background: var(--bg-soft);
+  border-color: var(--border);
+  appearance: none;
+  cursor: default;
+}
+
+/* Tables: a list in a panel, its head in grey. */
+.overflow-auto {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.6rem 0.9rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+thead th {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--bg-soft);
+}
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+tbody tr:hover {
+  background: var(--bg-soft);
+}
+tbody th {
+  font-weight: 500;
+}
+td.actions {
+  white-space: nowrap;
+  text-align: right;
+}
+td.actions a + a {
+  margin-left: 0.75rem;
+}
+.overflow-auto input,
+.overflow-auto select {
+  min-width: 7rem;
+  margin: 0;
+}
+
+/* A state, as a word in a pill. */
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+.badge.on {
+  color: var(--success);
+  background: #dcfce7;
+}
+.badge.off {
+  color: #4b5563;
+  background: #f3f4f6;
+}
+.badge.warn {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+/* The dashboard: a panel per block, side by side when the page is wide. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+.cards section {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.cards h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+.cards dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.4rem 1rem;
+  margin: 0;
+}
+.cards dt {
+  color: var(--muted);
+}
+.cards dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+/* The steps of a flow: the handle to drag a row, the narrow columns. */
+#steps td:first-child {
+  width: 2rem;
+  color: var(--muted);
+  cursor: grab;
+}
+#steps select[name="step_app"] {
+  min-width: 12rem;
+}
+#steps input[name="step_position"] {
+  width: 5.5rem;
+  min-width: 0;
+}
+.overflow-auto + small,
+.more {
+  color: var(--muted);
+}
+
+@media (max-width: 52rem) {
+  .app {
+    grid-template-columns: 1fr;
+  }
+  .sidebar {
+    position: static;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  main,
+  .topbar {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+}
+
+/* What a form folds away, and a block of text kept as it is. */
+details {
+  margin: 0 0 1rem;
+  padding: 0.65rem 1rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+details[open] > summary {
+  margin-bottom: 0.75rem;
+}
+pre {
+  overflow-x: auto;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }

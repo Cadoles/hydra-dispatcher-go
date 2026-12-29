@@ -28,11 +28,11 @@ func TestFlows(t *testing.T) {
 	b := r.browser()
 	b.login("alice", password, "")
 	list := b.do(http.MethodGet, "/admin/flows", nil)
-	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `<td><a href="/admin/flows/simple">simple</a></td><td>Simple</td><td>enabled</td><td>pwd</td>`) {
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `<td><a href="/admin/flows/simple">simple</a></td><td>Simple</td><td><span class="badge on">enabled</span></td><td>pwd</td>`) {
 		t.Fatalf("list: %d\n%s", list.Code, list.Body)
 	}
 	page := b.do(http.MethodGet, "/admin/flows/simple", nil).Body.String()
-	if !strings.Contains(page, "<legend>fr</legend>") || !strings.Contains(page, "<legend>en</legend>") ||
+	if !strings.Contains(page, "<label><span>fr</span>") || !strings.Contains(page, "<label><span>en</span>") ||
 		!strings.Contains(page, `<option value="pwd" selected>pwd</option>`) || strings.Count(page, `name="step_app"`) != 4 ||
 		!strings.Contains(page, `<script src="/admin/static/steps.js?v=`) {
 		t.Fatalf("page:\n%s", page)
@@ -104,7 +104,7 @@ func TestFlowOtherLocale(t *testing.T) {
 	b := r.browser()
 	b.login("alice", password, "")
 	page := b.do(http.MethodGet, "/admin/flows/simple", nil).Body.String()
-	if !strings.Contains(page, "<legend>de</legend>") || strings.Index(page, "<legend>de</legend>") < strings.Index(page, "<legend>en</legend>") {
+	if !strings.Contains(page, "<label><span>de</span>") || strings.Index(page, "<label><span>de</span>") < strings.Index(page, "<label><span>en</span>") {
 		t.Fatalf("de:\n%s", page)
 	}
 	form := url.Values{"csrf": {b.csrf()}, "version": {b.version("/admin/flows/simple")}, "enabled": {"1"},

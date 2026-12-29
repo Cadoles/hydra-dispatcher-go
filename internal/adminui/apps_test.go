@@ -483,7 +483,7 @@ func TestApps(t *testing.T) {
 	list := b.do(http.MethodGet, "/admin/apps", nil)
 	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `<a href="/admin/apps/pwd">pwd</a>`) ||
 		!strings.Contains(list.Body.String(), "<td>simple</td>") || !strings.Contains(list.Body.String(), "no flow") ||
-		!strings.Contains(list.Body.String(), `href="/admin/apps/_new"`) || !strings.Contains(list.Body.String(), `aria-current="page">Apps`) {
+		!strings.Contains(list.Body.String(), `href="/admin/apps/_new"`) || !strings.Contains(list.Body.String(), `href="/admin/apps" aria-current="page"`) {
 		t.Fatalf("list: %d\n%s", list.Code, list.Body)
 	}
 	if w := b.do(http.MethodGet, "/admin/apps/_new", nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `name="id"`) {
@@ -553,7 +553,7 @@ func TestAppRefused(t *testing.T) {
 	form = appValues(b, "otp")
 	form.Set("allowed_sources", "10.0.6.23 nowhere")
 	if w := b.do(http.MethodPost, "/admin/apps", form); w.Code != http.StatusUnprocessableEntity ||
-		!strings.Contains(w.Body.String(), `<small>&#34;nowhere&#34; is neither a CIDR nor an IP address.</small>`) {
+		!strings.Contains(w.Body.String(), `<small class="error">&#34;nowhere&#34; is neither a CIDR nor an IP address.</small>`) {
 		t.Errorf("a bad source: %d\n%s", w.Code, w.Body)
 	}
 	if w := b.do(http.MethodPost, "/admin/apps", appValues(b, "pwd")); w.Code != http.StatusConflict ||

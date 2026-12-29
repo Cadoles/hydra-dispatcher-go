@@ -1,19 +1,21 @@
 {{define "content"}}
+<header class="page">
 <hgroup>
 <h1>Scopes</h1>
 <p>The catalogue the consent screen shows the scopes by: the standard scopes of OpenID Connect, whose labels alone change, and those of the business, with the claims each covers.</p>
 </hgroup>
-{{template "notice" .}}
 {{- if .CanWrite}}
-<p><a href="{{.Base}}/new-scope" role="button">New scope</a></p>
+<div class="actions"><a href="{{.Base}}/new-scope" role="button">New scope</a></div>
 {{- end}}
+</header>
+{{template "notice" .}}
 {{- with .Data}}
 <div class="overflow-auto">
 <table>
-<thead><tr><th scope="col">Name</th><th scope="col">Label</th><th scope="col">Claims</th><th scope="col">Kind</th></tr></thead>
+<thead><tr><th scope="col">Name</th><th scope="col">Label</th><th scope="col">Claims</th><th scope="col">Kind</th><th scope="col"><span hidden>Actions</span></th></tr></thead>
 <tbody>
 {{- range .Scopes}}
-<tr><td><a href="{{$.Base}}/scopes/{{path .Name}}">{{.Name}}</a></td><td>{{.Label}}</td><td>{{range $i, $c := .Claims}}{{if $i}}, {{end}}{{$c}}{{end}}</td><td>{{if .Standard}}standard{{if .Renamed}}, renamed{{end}}{{else}}business{{end}}</td></tr>
+<tr><td><a href="{{$.Base}}/scopes/{{path .Name}}">{{.Name}}</a></td><td>{{.Label}}</td><td>{{range $i, $c := .Claims}}{{if $i}}, {{end}}{{$c}}{{end}}</td><td>{{if .Standard}}<span class="badge off">standard{{if .Renamed}}, renamed{{end}}</span>{{else}}<span class="badge on">business</span>{{end}}</td><td class="actions"><a href="{{$.Base}}/scopes/{{path .Name}}">{{if $.CanWrite}}Edit{{else}}Show{{end}}</a></td></tr>
 {{- end}}
 </tbody>
 </table>
@@ -26,7 +28,7 @@
 <label><input type="checkbox" name="preview" value="{{.Name}}"{{if .Chosen}} checked{{end}}> {{.Name}}</label>
 {{- end}}
 </fieldset>
-<button type="submit" class="secondary">Show the consent</button>
+<div class="form-actions"><button type="submit" class="secondary">Show the consent</button></div>
 </form>
 {{- if .Preview}}
 <article>

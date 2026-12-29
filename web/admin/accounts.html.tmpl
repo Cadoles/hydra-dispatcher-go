@@ -1,19 +1,21 @@
 {{define "content"}}
+<header class="page">
 <hgroup>
 <h1>Accounts</h1>
 <p>Those who log in to the admin: the role admin sees and writes everything, the role viewer reads the apps and the flows.</p>
 </hgroup>
-{{template "notice" .}}
 {{- if .CanWrite}}
-<p><a href="{{.Base}}/new-account" role="button">New account</a></p>
+<div class="actions"><a href="{{.Base}}/new-account" role="button">New account</a></div>
 {{- end}}
+</header>
+{{template "notice" .}}
 {{- with .Data}}
 <div class="overflow-auto">
 <table>
-<thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Logs in by</th></tr></thead>
+<thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Logs in by</th><th scope="col"><span hidden>Actions</span></th></tr></thead>
 <tbody>
 {{- range .Accounts}}
-<tr><td><a href="{{$.Base}}/accounts/{{path .Username}}">{{.Username}}</a>{{if .You}} <small>(you)</small>{{end}}</td><td>{{.Role}}</td><td>{{template "methods" .}}</td></tr>
+<tr><td><a href="{{$.Base}}/accounts/{{path .Username}}">{{.Username}}</a>{{if .You}} <small>(you)</small>{{end}}</td><td><span class="badge {{if eq .Role "admin"}}on{{else}}off{{end}}">{{.Role}}</span></td><td>{{template "methods" .}}</td><td class="actions"><a href="{{$.Base}}/accounts/{{path .Username}}">{{if $.CanWrite}}Edit{{else}}Show{{end}}</a></td></tr>
 {{- end}}
 </tbody>
 </table>

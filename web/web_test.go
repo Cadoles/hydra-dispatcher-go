@@ -10,14 +10,13 @@ import (
 
 // The files embedded are those their fetch.sh pins: a file changed by hand,
 // or a version moved without its sum, fails here, without the network the
-// jobs of the CI need. Scalar for /admin/v1/docs, Pico for the admin UI.
+// jobs of the CI need. Scalar, for /admin/v1/docs.
 func TestPinned(t *testing.T) {
 	for _, tt := range []struct {
 		script, file string
 		fs           interface{ ReadFile(string) ([]byte, error) }
 	}{
 		{"scalar/fetch.sh", "scalar/standalone.js", Scalar},
-		{"pico/fetch.sh", "pico/pico.classless.min.css", Pico},
 	} {
 		script, err := os.ReadFile(tt.script)
 		if err != nil {

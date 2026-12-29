@@ -6,16 +6,16 @@ import (
 	"testing"
 )
 
-// The navigation (P25): two menus, the Hydra clients between them, and the
-// documentation of the admin API when it serves it, as Symfony's menu linked
-// to it.
+// The navigation (P25): a menu on the left by sections, as Symfony's
+// (EasyAdmin): Configuration, Hydra, Administration, and Developer for the
+// documentation of the admin API when it serves it.
 func TestNavigation(t *testing.T) {
 	r := newRig(t, "http://dispatcher.test")
 	b := r.browser()
 	b.login("alice", password, "")
 	page := b.do(http.MethodGet, "/admin/settings", nil).Body.String()
-	for _, want := range []string{"<summary>Configuration</summary>", "<summary>Administration</summary>",
-		`<a href="/admin/settings" aria-current="page">Settings</a>`, `<a href="/admin/log-level">Log level</a>`} {
+	for _, want := range []string{`<p class="section">Configuration</p>`, `<p class="section">Administration</p>`,
+		`<a href="/admin/settings" aria-current="page">`, `<a href="/admin/log-level">`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("no %s:\n%s", want, page)
 		}
@@ -24,7 +24,7 @@ func TestNavigation(t *testing.T) {
 		t.Error("the documentation of an API not served")
 	}
 	r.ui.o.APIDocs = true
-	if page := b.do(http.MethodGet, "/admin", nil).Body.String(); !strings.Contains(page, `<a href="/admin/v1/docs">API documentation</a>`) {
+	if page := b.do(http.MethodGet, "/admin", nil).Body.String(); !strings.Contains(page, `<p class="section">Developer</p>`) || !strings.Contains(page, `<a href="/admin/v1/docs">`) {
 		t.Errorf("no documentation:\n%s", page)
 	}
 }
