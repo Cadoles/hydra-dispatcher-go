@@ -1,9 +1,9 @@
 {{define "layout"}}<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{.Theme}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="{{.Theme}}">
 <meta name="referrer" content="same-origin">
 <title>{{.Title}} · Hydra dispatcher</title>
 <link rel="stylesheet" href="{{.Styles}}">
@@ -51,6 +51,10 @@
 </aside>
 <div class="content">
 <header class="topbar">
+<form method="post" action="{{.Base}}/theme"><input type="hidden" name="csrf" value="{{.CSRF}}">
+{{- if eq .Theme "dark"}}<button type="submit" class="icon" name="theme" value="light" aria-label="Use the light theme" title="Use the light theme">{{template "icon" "sun"}}</button>
+{{- else}}<button type="submit" class="icon" name="theme" value="dark" aria-label="Use the dark theme" title="Use the dark theme">{{template "icon" "moon"}}</button>
+{{- end}}</form>
 <a class="user" href="{{.Base}}/account"{{if eq .Nav "account"}} aria-current="page"{{end}}>{{.Account.Username}}<small>{{.Account.Role}}</small></a>
 <form method="post" action="{{.Base}}/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="secondary">Log out</button></form>
 </header>

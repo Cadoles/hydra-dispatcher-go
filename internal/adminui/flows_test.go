@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Cadoles/hydra-dispatcher-go/internal/domain"
 	"github.com/Cadoles/hydra-dispatcher-go/internal/store"
 )
 
@@ -28,7 +29,7 @@ func TestFlows(t *testing.T) {
 	b := r.browser()
 	b.login("alice", password, "")
 	list := b.do(http.MethodGet, "/admin/flows", nil)
-	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `<td><a href="/admin/flows/simple">simple</a></td><td>Simple</td><td><span class="badge on">enabled</span></td><td>pwd</td>`) {
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `<td><a href="/admin/flows/simple">simple</a></td><td><form method="post" action="/admin/flows/simple/enabled">`) {
 		t.Fatalf("list: %d\n%s", list.Code, list.Body)
 	}
 	page := b.do(http.MethodGet, "/admin/flows/simple", nil).Body.String()
@@ -272,5 +273,67 @@ func TestStepsScript(t *testing.T) {
 	}
 	if len(r.config.by) != 0 {
 		t.Errorf("written: %q", r.config.by)
+	}
+}
+
+func TestFlowSwitch(t *testing.T) {
+	r := newRig(t, "http://dispatcher.test")
+	b := r.browser()
+	b.login("alice", password, "")
+	before, _ := r.config.flow("simple")
+	const path = "/admin/flows/simple/enabled"
+	send := func(enabled string) int {
+		t.Helper()
+		w := b.do(http.MethodPost, path, url.Values{"csrf": {b.csrf()}, "enabled": {enabled}})
+		if w.Code == http.StatusSeeOther && w.Header().Get("Location") != "/admin/flows?done=saved" {
+			t.Errorf("back to %s", w.Header().Get("Location"))
+		}
+		return w.Code
+	}
+	for range 2 { // the second changes nothing, and is not audited
+		if code := send("0"); code != http.StatusSeeOther {
+			t.Fatalf("disable: %d", code)
+		}
+	}
+	after, _ := r.config.flow("simple")
+	if after.Enabled || !slices.Equal(flowChanges(before, after), []string{"enabled"}) {
+		t.Errorf("disabled: %+v", after)
+	}
+	if page := b.do(http.MethodGet, "/admin/flows", nil).Body.String(); !strings.Contains(page, `name="enabled" value="1" aria-checked="false"`) {
+		t.Errorf("list:\n%s", page)
+	}
+	if code := send("1"); code != http.StatusSeeOther {
+		t.Fatalf("enable: %d", code)
+	}
+	if f, _ := r.config.flow("simple"); !f.Enabled {
+		t.Error("not enabled")
+	}
+	if code := send(""); code != http.StatusBadRequest {
+		t.Errorf("no state: %d", code)
+	}
+	if w := b.do(http.MethodPost, "/admin/flows/none/enabled", url.Values{"csrf": {b.csrf()}, "enabled": {"1"}}); w.Code != http.StatusNotFound {
+		t.Errorf("unknown: %d", w.Code)
+	}
+	if w := b.do(http.MethodPost, path, url.Values{"enabled": {"0"}}); w.Code != http.StatusForbidden {
+		t.Errorf("without the token: %d", w.Code)
+	}
+	if got, want := r.wrote(), []string{"write alice flows simple update enabled", "write alice flows simple update enabled"}; !slices.Equal(got, want) {
+		t.Errorf("audit: %q", got)
+	}
+
+	r.config.fail = domain.Violations{{Field: "steps[0].app_id", Message: "names no app"}}
+	w := b.do(http.MethodPost, path, url.Values{"csrf": {b.csrf()}, "enabled": {"0"}})
+	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "steps[0].app_id: names no app") {
+		t.Errorf("refused: %d\n%s", w.Code, w.Body)
+	}
+	r.config.fail = nil
+
+	v := r.browser()
+	v.login("victor", password, "")
+	if page := v.do(http.MethodGet, "/admin/flows", nil).Body.String(); strings.Contains(page, `role="switch"`) || !strings.Contains(page, `<span class="badge on">enabled</span>`) {
+		t.Errorf("viewer:\n%s", page)
+	}
+	if w := v.do(http.MethodPost, path, url.Values{"csrf": {v.csrf()}, "enabled": {"0"}}); w.Code != http.StatusForbidden {
+		t.Errorf("viewer: %d", w.Code)
 	}
 }

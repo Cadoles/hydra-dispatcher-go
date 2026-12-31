@@ -49,14 +49,14 @@ func (ui *UI) loginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, ui.next(r.URL.Query().Get("next")), http.StatusSeeOther)
 		return
 	}
-	ui.renderLogin(w, http.StatusOK, r.URL.Query().Get("next"), "")
+	ui.renderLogin(w, r, http.StatusOK, r.URL.Query().Get("next"), "")
 }
 
-func (ui *UI) renderLogin(w http.ResponseWriter, status int, next, message string) {
+func (ui *UI) renderLogin(w http.ResponseWriter, r *http.Request, status int, next, message string) {
 	t := loginToken{Token: randomToken(), Expires: ui.o.Now().Add(loginTTL).Unix()}
 	data, _ := json.Marshal(t) // a string and a number
 	ui.setCookie(w, loginCookie, ui.o.Keys.Seal(loginCookie, sealVersion, data), loginTTL)
-	ui.render(w, status, "login", view{Title: "Log in", CSRF: t.Token, Next: ui.next(next), Error: message,
+	ui.render(w, r, status, "login", view{Title: "Log in", CSRF: t.Token, Next: ui.next(next), Error: message,
 		SSO: ui.block().Enabled, PasswordLogin: ui.o.PasswordLogin})
 }
 
@@ -85,11 +85,11 @@ func (ui *UI) login(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	next := r.PostFormValue("next")
 	if !ui.o.PasswordLogin {
-		ui.renderLogin(w, http.StatusForbidden, next, "The login by password is off: log in by the identity provider.")
+		ui.renderLogin(w, r, http.StatusForbidden, next, "The login by password is off: log in by the identity provider.")
 		return
 	}
 	if !ui.sameOrigin(r) || !ui.loginTokenOK(r) {
-		ui.renderLogin(w, http.StatusForbidden, next, "The form had expired: try again.")
+		ui.renderLogin(w, r, http.StatusForbidden, next, "The form had expired: try again.")
 		return
 	}
 	if !ui.allowed(w, r) {
@@ -118,7 +118,7 @@ func (ui *UI) login(w http.ResponseWriter, r *http.Request) {
 			user = a.Username
 		}
 		ui.audit(ctx, user, "password", "refused", "invalid_credentials")
-		ui.renderLogin(w, http.StatusUnauthorized, next, "Invalid name or password.")
+		ui.renderLogin(w, r, http.StatusUnauthorized, next, "Invalid name or password.")
 		return
 	}
 	ui.setSession(w, ui.newSession(a.Username, "password"))
@@ -188,7 +188,7 @@ func (ui *UI) loggedOutHere(w http.ResponseWriter, r *http.Request, user string,
 }
 
 func (ui *UI) reauthForm(w http.ResponseWriter, r *http.Request, s *current) {
-	ui.render(w, http.StatusOK, "reauth", view{Title: "Confirm it is you", Account: &s.account, CSRF: s.session.CSRF, Next: ui.next(r.URL.Query().Get("next"))})
+	ui.render(w, r, http.StatusOK, "reauth", view{Title: "Confirm it is you", Account: &s.account, CSRF: s.session.CSRF, Next: ui.next(r.URL.Query().Get("next"))})
 }
 
 // reauth checks the password of the account again: the time of the last
@@ -215,7 +215,7 @@ func (ui *UI) reauth(w http.ResponseWriter, r *http.Request, s *current) {
 	}
 	if !matches || s.account.PasswordHash == "" {
 		ui.audit(ctx, s.account.Username, "password", "refused", "reauth_failed")
-		ui.render(w, http.StatusUnauthorized, "reauth", view{Title: "Confirm it is you", Account: &s.account, CSRF: s.session.CSRF, Next: ui.next(next), Error: "Invalid password."})
+		ui.render(w, r, http.StatusUnauthorized, "reauth", view{Title: "Confirm it is you", Account: &s.account, CSRF: s.session.CSRF, Next: ui.next(next), Error: "Invalid password."})
 		return
 	}
 	s.session.Auth = ui.o.Now().UnixMicro()

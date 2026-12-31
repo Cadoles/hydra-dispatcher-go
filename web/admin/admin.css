@@ -13,17 +13,68 @@
   --bg-soft: #f9fafb;
   --sidebar: #f8f9fb;
   --sidebar-active: #e8edf5;
+  --link: #2563eb;
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
-  --primary-soft: #eff6ff;
+  --on-primary: #ffffff;
+  --focus: #eff6ff;
   --danger: #dc2626;
+  --on-danger: #ffffff;
+  --danger-text: #991b1b;
   --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --danger-button: #fca5a5;
   --success: #15803d;
   --success-soft: #f0fdf4;
+  --success-border: #bbf7d0;
   --warning-soft: #fffbeb;
+  --badge-on: #dcfce7;
+  --badge-off: #f3f4f6;
+  --badge-off-text: #4b5563;
+  --badge-warn: #fef3c7;
+  --badge-warn-text: #92400e;
+  --switch-off: #d1d5db;
+  --knob: #ffffff;
+  --knob-on: #ffffff;
   --radius: 6px;
   --shadow: 0 1px 2px rgb(0 0 0 / 5%);
   color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --text: #e5e5e5;
+  --muted: #a3a3a3;
+  --border: #333333;
+  --border-strong: #525252;
+  --bg: #1e1e1e;
+  --bg-soft: #272727;
+  --sidebar: #121212;
+  --sidebar-active: #2b2b2b;
+  --link: #8ab4f8;
+  --primary: #e5e5e5;
+  --primary-hover: #ffffff;
+  --on-primary: #171717;
+  --focus: #525252;
+  --danger: #f87171;
+  --on-danger: #171717;
+  --danger-text: #fca5a5;
+  --danger-soft: #3b1818;
+  --danger-border: #7f1d1d;
+  --danger-button: #7f1d1d;
+  --success: #86efac;
+  --success-soft: #14291b;
+  --success-border: #166534;
+  --warning-soft: #453209;
+  --badge-on: #14391f;
+  --badge-off: #333333;
+  --badge-off-text: #c4c4c4;
+  --badge-warn: #453209;
+  --badge-warn-text: #fcd34d;
+  --switch-off: #666666;
+  --knob: #d4d4d4;
+  --knob-on: #1e1e1e;
+  --shadow: none;
+  color-scheme: dark;
 }
 
 *,
@@ -45,7 +96,7 @@ body {
 }
 
 a {
-  color: var(--primary);
+  color: var(--link);
   text-decoration: none;
 }
 a:hover {
@@ -85,6 +136,7 @@ code {
   overflow-wrap: anywhere;
 }
 mark {
+  color: inherit;
   padding: 0.1rem 0.3rem;
   background: var(--warning-soft);
 }
@@ -271,7 +323,7 @@ input[type="submit"] {
   justify-content: center;
   gap: 0.35rem;
   padding: 0.45rem 0.9rem;
-  color: #fff;
+  color: var(--on-primary);
   font: inherit;
   font-weight: 500;
   line-height: 1.3;
@@ -302,17 +354,17 @@ button.danger,
 [role="button"].danger {
   color: var(--danger);
   background: var(--bg);
-  border-color: #fca5a5;
+  border-color: var(--danger-button);
 }
 button.danger:hover,
 [role="button"].danger:hover {
-  color: #fff;
+  color: var(--on-danger);
   background: var(--danger);
   border-color: var(--danger);
 }
 button.link {
   padding: 0;
-  color: var(--primary);
+  color: var(--link);
   background: none;
   border: 0;
   box-shadow: none;
@@ -320,6 +372,21 @@ button.link {
 button.link:hover {
   background: none;
   text-decoration: underline;
+}
+button.icon {
+  padding: 0.4rem;
+  color: var(--muted);
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+button.icon:hover {
+  color: var(--text);
+  background: var(--bg-soft);
+}
+button.icon svg {
+  width: 1.2rem;
+  height: 1.2rem;
 }
 button:disabled {
   opacity: 0.6;
@@ -336,12 +403,12 @@ button:disabled {
 [role="status"] {
   color: var(--success);
   background: var(--success-soft);
-  border-color: #bbf7d0;
+  border-color: var(--success-border);
 }
 [role="alert"] {
-  color: #991b1b;
+  color: var(--danger-text);
   background: var(--danger-soft);
-  border-color: #fecaca;
+  border-color: var(--danger-border);
 }
 form[role="search"] {
   padding: 0;
@@ -424,7 +491,7 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--primary);
-  outline: 2px solid var(--primary-soft);
+  outline: 2px solid var(--focus);
   outline-offset: 0;
 }
 [aria-invalid="true"] {
@@ -460,33 +527,39 @@ label:has(> input[type="radio"]) {
   font-weight: 400;
 }
 /* A switch: the enabled of a flow, of the login by SSO. */
-input[role="switch"] {
+input[role="switch"],
+button[role="switch"] {
   appearance: none;
   position: relative;
   width: 2.2rem;
   height: 1.25rem;
-  background: var(--border-strong);
+  padding: 0;
+  background: var(--switch-off);
   border: 0;
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.15s;
 }
-input[role="switch"]::before {
+input[role="switch"]::before,
+button[role="switch"]::before {
   content: "";
   position: absolute;
   top: 0.15rem;
   left: 0.15rem;
   width: 0.95rem;
   height: 0.95rem;
-  background: #fff;
+  background: var(--knob);
   border-radius: 50%;
   box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
   transition: transform 0.15s;
 }
-input[role="switch"]:checked {
+input[role="switch"]:checked,
+button[role="switch"][aria-checked="true"] {
   background: var(--primary);
 }
-input[role="switch"]:checked::before {
+input[role="switch"]:checked::before,
+button[role="switch"][aria-checked="true"]::before {
+  background: var(--knob-on);
   transform: translateX(0.95rem);
 }
 
@@ -535,7 +608,7 @@ input[role="switch"]:checked::before {
   align-items: center;
   margin: 0 0 1rem;
   padding: 0.75rem 0;
-  background: linear-gradient(to bottom, rgb(255 255 255 / 0%), var(--bg) 30%);
+  background: linear-gradient(to bottom, transparent, var(--bg) 30%);
 }
 
 /* A form read by a viewer: its fields as values, not as fields. */
@@ -586,6 +659,10 @@ tbody tr:hover {
 tbody th {
   font-weight: 500;
 }
+td form {
+  display: flex;
+  margin: 0;
+}
 td.actions {
   white-space: nowrap;
   text-align: right;
@@ -610,15 +687,15 @@ td.actions a + a {
 }
 .badge.on {
   color: var(--success);
-  background: #dcfce7;
+  background: var(--badge-on);
 }
 .badge.off {
-  color: #4b5563;
-  background: #f3f4f6;
+  color: var(--badge-off-text);
+  background: var(--badge-off);
 }
 .badge.warn {
-  color: #92400e;
-  background: #fef3c7;
+  color: var(--badge-warn-text);
+  background: var(--badge-warn);
 }
 
 /* The dashboard: a panel per block, side by side when the page is wide. */

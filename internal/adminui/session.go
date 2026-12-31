@@ -189,7 +189,7 @@ func (ui *UI) fresh(h func(http.ResponseWriter, *http.Request, *current)) func(h
 		if ref, err := url.Parse(r.Header.Get("Referer")); err == nil && ref.Scheme+"://"+ref.Host == ui.origin {
 			back = ui.next(ref.RequestURI())
 		}
-		ui.render(w, http.StatusForbidden, "status", view{Title: "Confirm it is you", Account: &s.account, CSRF: s.session.CSRF,
+		ui.render(w, r, http.StatusForbidden, "status", view{Title: "Confirm it is you", Account: &s.account, CSRF: s.session.CSRF,
 			Message: "This action asks you to confirm it is you: confirm it, then make it again.", Link: ui.reauthURL(s, back), LinkText: "Confirm it is you"})
 	}
 }
