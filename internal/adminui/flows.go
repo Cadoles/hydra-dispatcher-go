@@ -192,7 +192,10 @@ type flowRow struct {
 	Steps          []string
 }
 
-type flowsPage struct{ Flows []flowRow }
+type flowsPage struct {
+	Flows  []flowRow
+	Errors fieldErrors
+}
 
 type flowPage struct {
 	Form   flowForm
@@ -229,6 +232,11 @@ func (ui *UI) registerFlows() {
 	ui.mux.Handle("GET /admin/flows/_new", ui.authed(adminRole, ui.newFlow))
 	ui.mux.Handle("POST /admin/flows", ui.authed(adminRole, ui.createFlow))
 	ui.mux.Handle("POST /admin/flows/{id}", ui.authed(adminRole, ui.updateFlow))
+	ui.mux.Handle("POST /admin/flows/{id}/enabled", ui.authed(adminRole, ui.enableFlow))
+	// A refused switch renders the list at this address: a GET of it must not 404.
+	ui.mux.Handle("GET /admin/flows/{id}/enabled", ui.authed(anyRole, func(w http.ResponseWriter, r *http.Request, _ *current) {
+		http.Redirect(w, r, ui.base+"/flows", http.StatusSeeOther)
+	}))
 	// The deletion of a flow is sensitive (Authentification des
 	// administrateurs): its page and its POST ask for the password again.
 	ui.mux.Handle("GET /admin/flows/{id}/delete", ui.authed(adminRole, ui.fresh(ui.deleteFlowForm)))
@@ -238,8 +246,12 @@ func (ui *UI) registerFlows() {
 func (ui *UI) flowPath(id string) string { return ui.base + "/flows/" + url.PathEscape(id) }
 
 func (ui *UI) flows(w http.ResponseWriter, r *http.Request, s *current) {
+	ui.showFlows(w, r, s, http.StatusOK, nil)
+}
+
+func (ui *UI) showFlows(w http.ResponseWriter, r *http.Request, s *current, status int, errs fieldErrors) {
 	snap := ui.o.Config.Snapshot()
-	p := flowsPage{}
+	p := flowsPage{Errors: errs}
 	for _, f := range snap.Flows {
 		row := flowRow{ID: f.ID, Title: title(f, snap.Settings), ACR: f.ACR, Enabled: f.Enabled}
 		for _, st := range slices.SortedFunc(slices.Values(f.Steps), func(a, b store.Step) int { return cmp.Compare(a.Position, b.Position) }) {
@@ -247,7 +259,7 @@ func (ui *UI) flows(w http.ResponseWriter, r *http.Request, s *current) {
 		}
 		p.Flows = append(p.Flows, row)
 	}
-	ui.show(w, r, s, http.StatusOK, "flows", "Flows", "flows", p)
+	ui.show(w, r, s, status, "flows", "Flows", "flows", p)
 }
 
 // flowPage is the page of the form f.
@@ -341,6 +353,33 @@ func (ui *UI) updateFlow(w http.ResponseWriter, r *http.Request, s *current) {
 	}
 	ui.wrote(r.Context(), s, "flows", id, "update", fields)
 	http.Redirect(w, r, ui.flowPath(id)+"?done=saved", http.StatusSeeOther)
+}
+
+// enableFlow sets the state the form names rather than flip the stored one: a
+// form sent twice, or from a stale list, does what its button said.
+func (ui *UI) enableFlow(w http.ResponseWriter, r *http.Request, s *current) {
+	id := r.PathValue("id")
+	asked := r.PostFormValue("enabled")
+	if asked != "1" && asked != "0" {
+		ui.status(w, r, http.StatusBadRequest, "Bad request", "The form does not say whether to enable the flow.", s)
+		return
+	}
+	enabled := asked == "1"
+	err := ui.o.Writer.UpdateFlow(r.Context(), author(s.account.Username), id, func(f *store.Flow) error {
+		if f.Enabled == enabled {
+			return errUnchanged
+		}
+		f.Enabled = enabled
+		return nil
+	})
+	if err != nil && !errors.Is(err, errUnchanged) {
+		ui.failed(w, r, s, err, nil, func(status int, errs fieldErrors) { ui.showFlows(w, r, s, status, errs) })
+		return
+	}
+	if err == nil {
+		ui.wrote(r.Context(), s, "flows", id, "update", []string{"enabled"})
+	}
+	http.Redirect(w, r, ui.base+"/flows?done=saved", http.StatusSeeOther)
 }
 
 type flowDeletePage struct {

@@ -10,13 +10,16 @@
 </header>
 {{template "notice" .}}
 {{- with .Data}}
+{{template "general" .Errors}}
 {{- if .Flows}}
 <div class="overflow-auto">
 <table>
-<thead><tr><th scope="col">Id</th><th scope="col">Title</th><th scope="col">State</th><th scope="col">Steps</th><th scope="col">ACR</th><th scope="col"><span hidden>Actions</span></th></tr></thead>
+<thead><tr><th scope="col">Id</th><th scope="col">Enabled</th><th scope="col">Title</th><th scope="col">Steps</th><th scope="col">ACR</th><th scope="col"><span hidden>Actions</span></th></tr></thead>
 <tbody>
 {{- range .Flows}}
-<tr><td><a href="{{$.Base}}/flows/{{path .ID}}">{{.ID}}</a></td><td>{{.Title}}</td><td>{{if .Enabled}}<span class="badge on">enabled</span>{{else}}<span class="badge off">disabled</span>{{end}}</td><td>{{range $i, $s := .Steps}}{{if $i}} → {{end}}{{$s}}{{end}}</td><td>{{.ACR}}</td><td class="actions"><a href="{{$.Base}}/flows/{{path .ID}}">{{if $.CanWrite}}Edit{{else}}Show{{end}}</a></td></tr>
+<tr><td><a href="{{$.Base}}/flows/{{path .ID}}">{{.ID}}</a></td><td>
+{{- if $.CanWrite}}<form method="post" action="{{$.Base}}/flows/{{path .ID}}/enabled"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button type="submit" role="switch" name="enabled" value="{{if .Enabled}}0{{else}}1{{end}}" aria-checked="{{.Enabled}}" aria-label="Enable {{.ID}}" title="{{if .Enabled}}Disable{{else}}Enable{{end}}"></button></form>
+{{- else if .Enabled}}<span class="badge on">enabled</span>{{else}}<span class="badge off">disabled</span>{{end}}</td><td>{{.Title}}</td><td>{{range $i, $s := .Steps}}{{if $i}} → {{end}}{{$s}}{{end}}</td><td>{{.ACR}}</td><td class="actions"><a href="{{$.Base}}/flows/{{path .ID}}">{{if $.CanWrite}}Edit{{else}}Show{{end}}</a></td></tr>
 {{- end}}
 </tbody>
 </table>

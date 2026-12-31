@@ -208,6 +208,7 @@ func New(o Options) (*UI, error) {
 	ui.mux.HandleFunc("POST /admin/logout", ui.logoutRequest)
 	ui.mux.Handle("GET /admin/reauth", ui.authed(anyRole, ui.reauthForm))
 	ui.mux.Handle("POST /admin/reauth", ui.authed(anyRole, ui.reauth))
+	ui.mux.Handle("POST /admin/theme", ui.authed(anyRole, ui.setTheme))
 	ui.mux.Handle("GET /admin/secret", ui.authed(anyRole, ui.secret))
 	if o.Config != nil {
 		ui.registerApps()
@@ -277,6 +278,7 @@ const maxForm = 64 << 10
 // view is what a page renders.
 type view struct {
 	Title, Base, Styles, Steps, CSRF, Error, Next, Version, Message string
+	Theme                                                           string
 	// SSO offers the login by the identity provider, PasswordLogin the
 	// login by password: the page of login.
 	SSO, PasswordLogin bool
@@ -301,8 +303,8 @@ type view struct {
 	CanWrite bool
 }
 
-func (ui *UI) render(w http.ResponseWriter, status int, name string, v view) {
-	v.Base, v.Version = ui.base, ui.o.Version
+func (ui *UI) render(w http.ResponseWriter, r *http.Request, status int, name string, v view) {
+	v.Base, v.Version, v.Theme = ui.base, ui.o.Version, ui.theme(r)
 	v.Steps, v.Styles = ui.base+"/static/steps.js?v="+ui.steps.etag, ui.base+"/static/admin.css?v="+ui.styles.etag
 	v.HydraClients, v.APIDocs, v.HydraReadOnly = ui.o.HydraClients != nil, ui.o.APIDocs, ui.o.HydraClientsReadOnly
 	v.Admin = v.Account != nil && v.Account.Role == domain.RoleAdmin
@@ -317,12 +319,12 @@ func (ui *UI) render(w http.ResponseWriter, status int, name string, v view) {
 }
 
 // status renders a page that says why the request stops.
-func (ui *UI) status(w http.ResponseWriter, _ *http.Request, code int, title, message string, s *current) {
+func (ui *UI) status(w http.ResponseWriter, r *http.Request, code int, title, message string, s *current) {
 	v := view{Title: title, Message: message}
 	if s != nil {
 		v.Account, v.CSRF = &s.account, s.session.CSRF
 	}
-	ui.render(w, code, "status", v)
+	ui.render(w, r, code, "status", v)
 }
 
 func (ui *UI) dashboard(w http.ResponseWriter, r *http.Request, s *current) {
@@ -330,7 +332,7 @@ func (ui *UI) dashboard(w http.ResponseWriter, r *http.Request, s *current) {
 	if ui.o.Dashboard != nil {
 		d = ui.o.Dashboard(r.Context())
 	}
-	ui.render(w, http.StatusOK, "dashboard", view{Title: "Dashboard", Account: &s.account, CSRF: s.session.CSRF, Dashboard: &d, Nav: "dashboard"})
+	ui.render(w, r, http.StatusOK, "dashboard", view{Title: "Dashboard", Account: &s.account, CSRF: s.session.CSRF, Dashboard: &d, Nav: "dashboard"})
 }
 
 // show renders a screen of the account s.
@@ -340,7 +342,7 @@ func (ui *UI) show(w http.ResponseWriter, r *http.Request, s *current, status in
 	if r.Method == http.MethodGet {
 		v.Notice = notices[r.URL.Query().Get("done")]
 	}
-	ui.render(w, status, page, v)
+	ui.render(w, r, status, page, v)
 }
 
 // asset is a file of the pages, with its ETag.
